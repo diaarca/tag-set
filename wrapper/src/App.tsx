@@ -638,6 +638,7 @@ export function App() {
       )}
       {editor && (
         <Modal
+          stickyHeader={editor.kind === 'song'}
           title={
             editor.kind === 'song' || editor.kind === 'manual'
               ? editor.id === undefined

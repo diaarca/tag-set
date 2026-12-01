@@ -792,7 +792,7 @@ input[type='range'] {
   font-size: 22px;
   letter-spacing: -0.6px;
 }
-.modal:has(.import-modes) .modal-header {
+.modal-header.sticky {
   position: sticky;
   top: calc(-1 * var(--modal-padding));
   z-index: 1;
