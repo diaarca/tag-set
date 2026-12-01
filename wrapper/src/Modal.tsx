@@ -5,10 +5,12 @@ export function Modal({
   title,
   onClose,
   children,
+  stickyHeader = false,
 }: {
   title: string;
   onClose(): void;
   children: ReactNode;
+  stickyHeader?: boolean;
 }) {
   const { t } = useTranslation();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -34,7 +36,7 @@ export function Modal({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="modal-header">
+      <div className={stickyHeader ? 'modal-header sticky' : 'modal-header'}>
         <h2 id="modal-title">{title}</h2>
         <button
           className="icon-button"

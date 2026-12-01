@@ -488,9 +488,25 @@ app.whenReady().then(async () => {
       "document.querySelector('[role=combobox]')?.getAttribute('aria-expanded') === 'false'",
     );
     assert.ok(await evaluate("!!document.querySelector('dialog[open]')"));
+    const [width, height] = window.getSize();
+    window.setSize(width, 500);
+    await waitFor('innerHeight <= 500');
+    assert.ok(
+      await evaluate(`(() => {
+        const dialog = document.querySelector('dialog[open]');
+        const close = dialog.querySelector('[aria-label="Close dialog"]');
+        dialog.scrollTop = dialog.scrollHeight;
+        const { x, y, width, height } = close.getBoundingClientRect();
+        return dialog.scrollTop > 0 &&
+          document.elementFromPoint(x + width / 2, y + height / 2) === close;
+      })()`),
+      'The close button stays clickable when song details scroll.',
+    );
     await evaluate(
       'document.querySelector(\'[aria-label="Close dialog"]\').click()',
     );
+    await waitFor("!document.querySelector('dialog[open]')");
+    window.setSize(width, height);
     await evaluate(
       "Array.from(document.querySelectorAll('.tag-navigation button')).find(button => button.textContent.includes('Mood')).click()",
     );
