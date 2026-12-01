@@ -21,13 +21,14 @@ async function build() {
       team: { type: 'string' },
       'list-devices': { type: 'boolean' },
       'allow-provisioning-updates': { type: 'boolean' },
+      ipa: { type: 'boolean' },
       open: { type: 'boolean' },
       help: { type: 'boolean' },
     },
   });
   if (values.help) {
     console.log(
-      'nix run .#xcode                      Build the interface and open the iOS project in Xcode.\nnix run .#ios                        Build an unsigned device archive (not installable).\nnix run .#ios -- --list-devices       List devices known to Xcode.\nnix run .#ios -- --device ID --team TEAMID\n                                    Build, sign and install on a connected device.\nAdd --allow-provisioning-updates only to allow Xcode to manage signing profiles.',
+      'nix run .#xcode                      Build the interface and open the iOS project in Xcode.\nnix run .#ios                        Build an unsigned device archive (not installable).\nnix run .#ios -- --ipa                Also package an unsigned IPA for SideStore.\nnix run .#ios -- --list-devices       List devices known to Xcode.\nnix run .#ios -- --device ID --team TEAMID\n                                    Build, sign and install on a connected device.\nAdd --allow-provisioning-updates only to allow Xcode to manage signing profiles.',
     );
     return;
   }
@@ -35,6 +36,8 @@ async function build() {
     throw new Error('Invalid device identifier.');
   if (values.team && !/^[A-Z0-9]{10}$/.test(values.team))
     throw new Error('Apple team IDs contain 10 uppercase letters or digits.');
+  if (values.ipa && (values.open || values.device || values['list-devices']))
+    throw new Error('--ipa requires an archive build.');
   if (!values.device && (values.team || values['allow-provisioning-updates']))
     throw new Error(
       '--team and --allow-provisioning-updates require --device.',
@@ -221,9 +224,28 @@ async function build() {
       ...version,
       'CODE_SIGNING_ALLOWED=NO',
     ]);
-    await access(
-      join(archive, 'Products/Applications/TagSet-iOS.app/bundle/index.html'),
-    );
+    const application = join(archive, 'Products/Applications/TagSet-iOS.app');
+    await access(join(application, 'bundle/index.html'));
+    if (values.ipa) {
+      const payload = join(work, 'Payload');
+      const sideStoreApp = join(payload, 'TagSet-iOS.app');
+      await mkdir(payload);
+      apple('/usr/bin/ditto', [application, sideStoreApp]);
+      // Keep the original SideStore bundle ID so existing installs can update.
+      apple('/usr/libexec/PlistBuddy', [
+        '-c',
+        'Set :CFBundleIdentifier dev.dylan.TagSet.SideStoreTest',
+        join(sideStoreApp, 'Info.plist'),
+      ]);
+      const ipa = join(work, 'TagSet.ipa');
+      apple('/usr/bin/ditto', ['-c', '-k', '--keepParent', payload, ipa]);
+      const sideStorePackage = join(
+        output,
+        `TagSet-${manifest.version}-sidestore.ipa`,
+      );
+      await rename(ipa, sideStorePackage);
+      console.log(`Created ${sideStorePackage}`);
+    }
     const destination = join(
       output,
       `TagSet-${manifest.version}-ios.xcarchive`,

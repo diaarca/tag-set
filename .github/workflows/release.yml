@@ -53,7 +53,7 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           nix run .#dmg
-          nix run .#ios
+          nix run .#ios -- --ipa
           /usr/bin/ditto -c -k --keepParent "dist/releases/TagSet-${RELEASE_TAG#v}-ios.xcarchive" "dist/releases/TagSet-${RELEASE_TAG#v}-ios.xcarchive.zip"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -63,6 +63,7 @@ jobs:
             dist/releases/*-setup.exe
             dist/releases/*.tar.gz
             dist/releases/*.xcarchive.zip
+            dist/releases/*-sidestore.ipa
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
@@ -95,6 +96,7 @@ jobs:
             "TagSet-$version-linux-x64.tar.gz"
             "TagSet-$version-linux-arm64.tar.gz"
             "TagSet-$version-ios.xcarchive.zip"
+            "TagSet-$version-sidestore.ipa"
           )
           for file in "${files[@]}"; do test -s "$file"; done
           sha256sum "${files[@]}" > SHA256SUMS.txt
@@ -104,11 +106,12 @@ jobs:
           - macOS Apple Silicon: open the DMG and drag TagSet into Applications.
           - Windows x64: run the setup installer.
           - Linux x64 / ARM64: extract the archive and run `./TagSet/tagset`. Desktop libraries and Chromium sandbox support are required.
-          - iOS: the ZIP contains an unsigned Xcode archive, not a directly installable app. Use the source code and Xcode with your own Apple team to sign and install on your iPhone/iPad; see the README's iPhone and iPad instructions. No IPA is provided.
+          - iOS with Xcode: download the unsigned archive ZIP or build from source. See the README's iPhone and iPad instructions for signing and installation.
+          - iOS with SideStore: import the unsigned `-sidestore.ipa` in SideStore to sign and install it. Free signing requires a refresh every seven days.
 
           Desktop builds are not distribution-signed or notarized and may trigger OS security prompts. Windows/Linux runtime behavior still needs device testing. Android and Intel Mac packages are not available.
 
-          `SHA256SUMS.txt` contains SHA-256 checksums for these five packages.
+          `SHA256SUMS.txt` contains SHA-256 checksums for all packages.
           NOTES
           gh release create "$RELEASE_TAG" "${files[@]}" SHA256SUMS.txt \
             --verify-tag --draft --title "TagSet $RELEASE_TAG" \
