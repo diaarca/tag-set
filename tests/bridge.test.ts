@@ -303,17 +303,78 @@ test('media keys use TagSet navigation even when YouTube replaces its handlers',
   assert.equal(paused, true);
 });
 
-test('playback bridge reports song completion without treating ads as queue endings', () => {
+test('TagSet disables recommendation autoplay when the YouTube Music queue is ready', () => {
+  let tick = () => {};
+  let queueReady = false;
+  const browser = { __tagsetLoadToken: null as string | null };
+  const actions: { type: string; payload: boolean }[] = [];
+  const queue = {
+    autoplayEnabled: true,
+    ytmusicReduxBehavior: {
+      dispatch(action: (typeof actions)[number]) {
+        actions.push({ ...action });
+        if (action.type === 'SET_AUTOPLAY_ENABLED')
+          queue.autoplayEnabled = action.payload;
+      },
+    },
+  };
+  runInNewContext(
+    readFileSync(
+      new URL('../wrapper/player-bridge.js', import.meta.url),
+      'utf8',
+    ),
+    {
+      window: browser,
+      URL,
+      location: new URL('https://music.youtube.com/watch?v=EsAQYAeqxD4'),
+      document: {
+        getElementById: () => null,
+        addEventListener: () => {},
+        querySelector: (selector: string) =>
+          queueReady && selector === 'ytmusic-player-queue' ? queue : null,
+        title: 'YouTube Music',
+      },
+      setInterval: (callback: () => void) => {
+        tick = callback;
+      },
+    },
+  );
+  queueReady = true;
+  tick();
+  assert.equal(queue.autoplayEnabled, true);
+  queueReady = false;
+  browser.__tagsetLoadToken = 'queue-track';
+  tick();
+  assert.equal(actions.length, 0);
+  queueReady = true;
+  tick();
+  tick();
+  assert.equal(queue.autoplayEnabled, false);
+  assert.deepEqual(actions, [
+    { type: 'SET_AUTOPLAY_ENABLED', payload: false },
+    { type: 'HAS_USER_CHANGED_DEFAULT_AUTOPLAY_MODE', payload: true },
+  ]);
+});
+
+test('playback bridge stops YouTube autoplay after a TagSet song, but leaves ads alone', () => {
   let advertisement = true;
   let tick = () => {};
-  let ended = () => {};
+  const mediaEvents = new Map<
+    string,
+    (event: { target: typeof media }) => void
+  >();
   let playerState: (state: number) => void = () => {};
-  const media = {
+  let media = {
     currentTime: 3,
     duration: 255,
     paused: false,
+    muted: false,
+    pause() {
+      this.paused = true;
+    },
   };
-  const browser = {} as {
+  const browser = { __tagsetLoadToken: 'queue-track' } as {
+    __tagsetLoadToken: string;
     __tagsetPlayback: {
       advertisement: boolean;
       endedVideoId?: string;
@@ -340,10 +401,10 @@ test('playback bridge reports song completion without treating ads as queue endi
           },
         }),
         addEventListener: (
-          _event: string,
+          event: string,
           callback: (event: { target: typeof media }) => void,
         ) => {
-          ended = () => callback({ target: media });
+          mediaEvents.set(event, callback);
         },
         title: '#Hulahoop - YouTube Music',
         querySelector: (selector: string) =>
@@ -359,9 +420,10 @@ test('playback bridge reports song completion without treating ads as queue endi
     },
   );
   assert.equal(browser.__tagsetPlayback.advertisement, true);
-  ended();
+  mediaEvents.get('ended')?.({ target: media });
   playerState(0);
   assert.equal(browser.__tagsetPlayback.endedVideoId, undefined);
+  assert.equal(media.muted, false);
   advertisement = false;
   tick();
   playerState(1);
@@ -369,4 +431,11 @@ test('playback bridge reports song completion without treating ads as queue endi
   playerState(0);
   assert.equal(browser.__tagsetPlayback.endedVideoId, 'EsAQYAeqxD4');
   assert.equal(browser.__tagsetPlayback.duration, 255);
+  assert.equal(media.muted, true);
+
+  // The outgoing page may try to start its own next song on a new element.
+  media = { ...media, muted: false, paused: false };
+  mediaEvents.get('play')?.({ target: media });
+  assert.equal(media.muted, true);
+  assert.equal(media.paused, true);
 });

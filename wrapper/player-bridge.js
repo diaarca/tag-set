@@ -5,6 +5,7 @@
   let active;
   let trackedVideoId;
   let endedVideoId;
+  let queueTrackFinished = false;
   let advertisement = false;
   let playerAPI;
   let appliedVolume = '';
@@ -121,8 +122,17 @@
     return true;
   };
   const ended = () => {
-    if (document.querySelector('.ad-showing')) return;
+    if (queueTrackFinished || document.querySelector('.ad-showing')) return;
     endedVideoId = trackedVideoId;
+    if (endedVideoId && window.__tagsetLoadToken) {
+      // TagSet loads a fresh page for its next track. Silence this one immediately.
+      queueTrackFinished = true;
+      const element = media();
+      if (element) {
+        element.muted = true;
+        element.pause();
+      }
+    }
     publish();
   };
   document.addEventListener(
@@ -133,7 +143,31 @@
     },
     true,
   );
+  document.addEventListener(
+    'play',
+    ({ target }) => {
+      if (!queueTrackFinished || target !== media()) return;
+      target.muted = true;
+      target.pause();
+    },
+    true,
+  );
   const send = () => {
+    if (window.__tagsetLoadToken) {
+      const queue = document.querySelector('ytmusic-player-queue');
+      const controls = queue?.ytmusicReduxBehavior;
+      if (
+        queue?.autoplayEnabled === true &&
+        typeof controls?.dispatch === 'function'
+      ) {
+        // Use the same actions as the site's Autoplay switch, even when it is hidden.
+        controls.dispatch({ type: 'SET_AUTOPLAY_ENABLED', payload: false });
+        controls.dispatch({
+          type: 'HAS_USER_CHANGED_DEFAULT_AUTOPLAY_MODE',
+          payload: true,
+        });
+      }
+    }
     const element = media();
     const player = api();
     const data =
