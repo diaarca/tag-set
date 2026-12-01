@@ -22,30 +22,31 @@ npm start
 
 Direnv loads the same environment automatically. Nix provides Node.js, Electron, and XcodeGen on macOS. Quit fully with **Command-Q** before relaunching changes on Mac.
 
-| Command                 | Usage                                                                              |
-| ----------------------- | ---------------------------------------------------------------------------------- |
-| `npm start`             | Build and launch the desktop app.                                                  |
-| `npm run build`         | Build the shared interface into `wrapper/bundle`.                                  |
-| `npm run check`         | Check types, lint, formatting, tests, and build.                                   |
-| `npm run test:desktop`  | Run isolated Electron navigation and interface checks; requires a desktop session. |
-| `nix run .#dmg`         | Build an Apple Silicon macOS disk image.                                           |
-| `nix run .#windows`     | Build a Windows x64 installer.                                                     |
-| `nix run .#linux`       | Build a Linux x64 archive.                                                         |
-| `nix run .#linux-arm64` | Build a Linux ARM64 archive.                                                       |
-| `nix run .#ios`         | Build an unsigned iOS archive; use Xcode or the install command below to install.  |
-| `nix run .#xcode`       | Build the current interface and open the iOS project in Xcode.                     |
+| Command                  | Usage                                                                              |
+| ------------------------ | ---------------------------------------------------------------------------------- |
+| `npm start`              | Build and launch the desktop app.                                                  |
+| `npm run build`          | Build the shared interface into `wrapper/bundle`.                                  |
+| `npm run check`          | Check types, lint, formatting, tests, and build.                                   |
+| `npm run test:desktop`   | Run isolated Electron navigation and interface checks; requires a desktop session. |
+| `nix run .#dmg`          | Build an Apple Silicon macOS disk image.                                           |
+| `nix run .#windows`      | Build a Windows x64 installer.                                                     |
+| `nix run .#linux`        | Build a Linux x64 archive.                                                         |
+| `nix run .#linux-arm64`  | Build a Linux ARM64 archive.                                                       |
+| `nix run .#ios`          | Build an unsigned iOS archive; use Xcode or the install command below to install.  |
+| `nix run .#ios -- --ipa` | Build the iOS archive and an unsigned IPA for SideStore.                           |
+| `nix run .#xcode`        | Build the current interface and open the iOS project in Xcode.                     |
 
 Packages are written to `dist/releases` and include their runtime. Windows/Linux packages can be built on macOS or Linux. The DMG requires Apple Silicon macOS; Intel Mac build hosts are unsupported by the pinned Nixpkgs. Installed apps need no Nix or Node.js. Linux also requires desktop libraries and Chromium sandbox support.
 
 ## Releases
 
-Published packages are available on [GitHub Releases](https://github.com/diaarca/tag-set/releases): macOS Apple Silicon DMG, Windows x64 installer, Linux x64/ARM64 archives, and an unsigned iOS Xcode archive ZIP. The iOS archive is not directly installable; use the source and Xcode instructions below to sign and install. Each release includes `SHA256SUMS.txt` for verifying downloads. Android and Intel Mac packages are not available.
+Published packages are available on [GitHub Releases](https://github.com/diaarca/tag-set/releases). The workflow packages a macOS Apple Silicon DMG, a Windows x64 installer, Linux x64/ARM64 archives, and two unsigned iOS downloads for Xcode and SideStore. Each release includes `SHA256SUMS.txt` for verifying downloads. Android and Intel Mac packages are not available.
 
-To prepare a release, merge the desired changes and set `package.json` and its lockfile to the release version. Tag that commit as `vVERSION` and push the tag, then open **Actions → Release → Run workflow** on `main` and enter the existing tag. The tag must match the package version, for example `v0.1.0`. The workflow checks source, builds all five packages, and creates a **draft** only after both build jobs succeed. Review its notes and packages before publishing manually. An existing release is never overwritten; if a failed upload leaves a partial draft, delete that draft before retrying. Release builds do not run on ordinary pushes or pull requests.
+To prepare a release, merge the desired changes and set `package.json` and its lockfile to the release version. Tag that commit as `vVERSION` and push the tag, then open **Actions → Release → Run workflow** on `main` and enter the existing tag. The tag must match the package version, for example `v0.1.0`. The workflow checks source, builds the packages, and creates a **draft** after both build jobs succeed. Review its notes and packages before publishing manually. An existing release is never overwritten; if a failed upload leaves a partial draft, delete that draft before retrying. Release builds do not run on ordinary pushes or pull requests.
 
 ## iPhone and iPad
 
-Requires full Xcode and iOS 17+. From the repository root:
+TagSet requires iOS 17 or later. To install from source, use full Xcode on a Mac. From the repository root:
 
 ```sh
 nix run .#xcode
@@ -63,6 +64,8 @@ nix run .#ios -- --device DEVICE_ID --allow-provisioning-updates
 ```
 
 `--team TEAM_ID` overrides the configured team. `--allow-provisioning-updates` lets Xcode manage signing profiles. Free Personal Team profiles expire after seven days; reinstall to renew.
+
+To install with [SideStore](https://docs.sidestore.io/docs/installation/install.html), save the `-sidestore.ipa` from GitHub Releases to Files and select it in **SideStore → My Apps → +**. SideStore signs the IPA on installation. With a free Apple Account, refresh it every seven days using Wi-Fi and LocalDevVPN. Both installs appear as **TagSet** and keep separate local libraries and settings.
 
 ## Settings
 
