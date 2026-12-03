@@ -3,7 +3,7 @@ import { api } from './api';
 import { usePreferences, useTranslation } from './Preferences';
 import { GitHubSharing } from './GitHubSharing';
 import { LibraryLocation } from './LibraryLocation';
-import { nativeAudio } from './host';
+import { isAndroid, nativeAudio } from './host';
 
 export function Settings({
   onImported,
@@ -65,7 +65,9 @@ export function Settings({
           <input
             type="checkbox"
             checked={preferences.normalizeVolume}
-            disabled={busy || (!window.tagsetHost && !nativeAudio)}
+            disabled={
+              busy || (!window.tagsetHost && !nativeAudio && !isAndroid)
+            }
             onChange={(event) =>
               void save({
                 ...preferences,
@@ -116,11 +118,15 @@ export function Settings({
           </fieldset>
         </form>
       </section>
-      <LibraryLocation onChanged={onLibraryChanged} />
-      <GitHubSharing
-        key={`${preferences.githubRepository}/${preferences.githubBranch}/${libraryVersion}`}
-        onImported={onImported}
-      />
+      {!isAndroid && (
+        <>
+          <LibraryLocation onChanged={onLibraryChanged} />
+          <GitHubSharing
+            key={`${preferences.githubRepository}/${preferences.githubBranch}/${libraryVersion}`}
+            onImported={onImported}
+          />
+        </>
+      )}
       <section className="editor-section library-reset">
         <h3>{t('Reset library')}</h3>
         <p className="field-note">
@@ -133,7 +139,9 @@ export function Settings({
             <div className="notice" role="alert">
               <p>
                 {t(
-                  'This cannot be undone. Export a backup first if needed. The selected library file will be emptied, including in a cloud-synced folder. GitHub is only changed by a manual push.',
+                  isAndroid
+                    ? 'This cannot be undone. Export a backup first if needed.'
+                    : 'This cannot be undone. Export a backup first if needed. The selected library file will be emptied, including in a cloud-synced folder. GitHub is only changed by a manual push.',
                 )}
               </p>
               <div className="button-row">

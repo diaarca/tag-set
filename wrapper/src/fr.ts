@@ -29,6 +29,8 @@ export const french: Record<string, string> = {
     'Supprimez tous les morceaux et tags de la bibliothèque sélectionnée. Les paramètres et identifiants sont conservés.',
   'This cannot be undone. Export a backup first if needed. The selected library file will be emptied, including in a cloud-synced folder. GitHub is only changed by a manual push.':
     'Cette action est irréversible. Exportez une sauvegarde si nécessaire. Le fichier de la bibliothèque sélectionnée sera vidé, même dans un dossier synchronisé dans le cloud. GitHub ne sera modifié que par un envoi manuel.',
+  'This cannot be undone. Export a backup first if needed.':
+    'Cette action est irréversible. Exportez une sauvegarde si nécessaire.',
   'Delete all songs and tags': 'Supprimer tous les morceaux et tags',
   'Library reset.': 'Bibliothèque réinitialisée.',
   'The library could not be reset.':
@@ -279,6 +281,8 @@ export const french: Record<string, string> = {
   'Use the playlist title': 'Utiliser le titre de la playlist',
   'Use this view for sign-in, consent, or playback prompts. Close it to return control to TagSet.':
     'Utilisez cette vue pour vous connecter ou répondre aux demandes d’autorisation. Fermez-la pour rendre le contrôle à TagSet.',
+  'Use this view for consent or playback prompts. Close it to return control to TagSet.':
+    'Utilisez cette vue pour répondre aux demandes d’autorisation ou de lecture. Fermez-la pour rendre le contrôle à TagSet.',
   'Use your own initialized repository and a fine-grained token with Contents read/write permission for that repository. A private repository keeps your library private.':
     'Utilisez votre propre dépôt initialisé et un jeton à permissions fines avec l’autorisation Contents en lecture/écriture pour ce dépôt. Un dépôt privé protège votre bibliothèque.',
   Via: 'Via',

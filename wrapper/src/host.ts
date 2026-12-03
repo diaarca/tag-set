@@ -3,6 +3,7 @@ import type { QueueState } from './queue.js';
 
 export const isPhone = /iPhone|iPod|Android.*Mobile/i.test(navigator.userAgent);
 export const nativeAudio = window.tagsetNativeAudio === true;
+export const isAndroid = !!window.tagsetAndroid;
 
 export interface PlaybackMessage {
   type: 'playback';
@@ -47,6 +48,7 @@ type Operation =
 declare global {
   interface Window {
     tagsetNativeAudio?: boolean;
+    tagsetAndroid?: { postMessage(message: unknown): void };
     tagsetHost?: {
       send(command: WrapperCommand): void;
       request(operation: Operation, payload?: unknown): Promise<unknown>;
@@ -101,6 +103,7 @@ export function subscribe(listener: (message: HostMessage) => void) {
 }
 export function send(command: WrapperCommand) {
   if (window.tagsetHost) window.tagsetHost.send(command);
+  else if (window.tagsetAndroid) window.tagsetAndroid.postMessage(command);
   else if (window.webkit?.messageHandlers.wrapperCommand)
     window.webkit.messageHandlers.wrapperCommand.postMessage(command);
   else throw new Error('Open TagSet inside its desktop or iPhone wrapper.');
@@ -110,12 +113,14 @@ export async function request(
   payload?: unknown,
 ): Promise<unknown> {
   if (window.tagsetHost) return window.tagsetHost.request(operation, payload);
-  const bridge = window.webkit?.messageHandlers.wrapperCommand;
+  const bridge =
+    window.tagsetAndroid ?? window.webkit?.messageHandlers.wrapperCommand;
   if (!bridge) throw new Error('The native TagSet bridge is unavailable.');
   const requestId = uniqueToken();
   return new Promise((resolve, reject) => {
     const timer =
-      operation === 'chooseLibraryFolder'
+      operation === 'chooseLibraryFolder' ||
+      (isAndroid && operation === 'exportLibrary')
         ? undefined
         : window.setTimeout(() => {
             pending.delete(requestId);
