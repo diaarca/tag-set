@@ -47,6 +47,7 @@ xcuserdata/
 *.xcarchive/
 *.app/
 *.ipa
+*.apk
 *.dmg
 *.exe
 *.tar.gz

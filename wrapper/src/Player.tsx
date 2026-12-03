@@ -16,6 +16,7 @@ import {
 } from './queue.js';
 import {
   nativeAudio,
+  isAndroid,
   send,
   subscribe,
   uniqueToken,
@@ -63,7 +64,7 @@ export const Player = forwardRef<
   const { t } = useTranslation();
   const { preferences } = usePreferences();
   useEffect(() => {
-    if (window.tagsetHost || nativeAudio)
+    if (window.tagsetHost || nativeAudio || isAndroid)
       send({ type: 'normalization', enabled: preferences.normalizeVolume });
   }, [preferences.normalizeVolume]);
   const [queue, localDispatch] = useReducer(playerReducer, emptyQueue);
@@ -545,7 +546,9 @@ export const Player = forwardRef<
         {websiteOpen && (
           <p className="field-note">
             {t(
-              'Use this view for sign-in, consent, or playback prompts. Close it to return control to TagSet.',
+              isAndroid
+                ? 'Use this view for consent or playback prompts. Close it to return control to TagSet.'
+                : 'Use this view for sign-in, consent, or playback prompts. Close it to return control to TagSet.',
             )}
           </p>
         )}
