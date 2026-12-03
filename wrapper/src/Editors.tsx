@@ -235,6 +235,7 @@ export function SongEditor({
   const [details, setDetails] = useState<SongDetails>();
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
+  const [album, setAlbum] = useState('');
   const [artists, setArtists] = useState('');
   const [loadError, setLoadError] = useState('');
   const [saved, setSaved] = useState(false);
@@ -249,6 +250,7 @@ export function SongEditor({
         setDetails(song);
         setUrl(`https://music.youtube.com/watch?v=${song.videoId}`);
         setTitle(song.title);
+        setAlbum(song.album ?? '');
         setArtists(song.artists.join('\n'));
       })
       .catch((error: Error) => {
@@ -274,6 +276,7 @@ export function SongEditor({
           {
             url,
             title,
+            album,
             artists: artists
               .split('\n')
               .map((name) => name.trim())
@@ -364,6 +367,18 @@ export function SongEditor({
               'Each artist gets a tag automatically. Artist credits stay separate from tag names.',
             )}
           </p>
+          <label>
+            {t('Album ')}
+            <span className="field-hint">{t('optional')}</span>
+            <input
+              maxLength={500}
+              value={album}
+              onChange={(event) => {
+                setAlbum(event.target.value);
+                setSaved(false);
+              }}
+            />
+          </label>
           <div className="button-row">
             <button className="primary" type="submit">
               {busy

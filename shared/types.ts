@@ -10,6 +10,8 @@ export interface Song {
   videoId: string;
   title: string;
   artists: string[];
+  album?: string;
+  addedAt?: number;
 }
 export interface TagEdge {
   parentId: number;
@@ -33,6 +35,7 @@ export interface CatalogSong {
   videoId: string;
   title: string;
   artists: string[];
+  album?: string;
 }
 export interface CatalogPlaylist {
   title: string;

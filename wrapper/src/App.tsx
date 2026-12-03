@@ -2,6 +2,7 @@ import { usePreferences, useTranslation } from './Preferences';
 import {
   Fragment,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -16,6 +17,7 @@ import { TrackCover } from './CoverImage';
 import { Settings } from './Settings';
 import { SongSelection } from './SongSelection';
 import { isPhone } from './host';
+import { sortSongs, type SongSort, type SortDirection } from './song-order';
 
 type Editor = { kind: 'song' | 'tag' | 'manual'; id?: number };
 const emptyLibrary: Library = { songs: [], tags: [], edges: [] };
@@ -38,6 +40,8 @@ export function App() {
   const [selected, setSelected] = useState<number | null>(null);
   const [tagSearch, setTagSearch] = useState('');
   const [songSearch, setSongSearch] = useState('');
+  const [sortBy, setSortBy] = useState<SongSort>('title');
+  const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
   const [selectedSongs, setSelectedSongs] = useState<number[]>([]);
   const [editor, setEditor] = useState<Editor>();
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -141,7 +145,16 @@ export function App() {
       tags: filteredTags.filter((tag) => !tag.pinned && tag.artist),
     },
   ];
-  const visibleSongs = songs.filter((song) =>
+  const orderedSongs = useMemo(
+    () => sortSongs(songs, sortBy, sortDirection, preferences.language),
+    [songs, sortBy, sortDirection, preferences.language],
+  );
+  const dateFormat = useMemo(
+    () =>
+      new Intl.DateTimeFormat(preferences.language, { dateStyle: 'medium' }),
+    [preferences.language],
+  );
+  const visibleSongs = orderedSongs.filter((song) =>
     `${song.title} ${song.artists.join(' ')}`
       .toLowerCase()
       .includes(songSearch.toLowerCase()),
@@ -378,14 +391,18 @@ export function App() {
           <button
             className="primary play-collection"
             disabled={!songs.length || loading}
-            onClick={() => player.current?.start(songs, { shuffle: false })}
+            onClick={() =>
+              player.current?.start(orderedSongs, { shuffle: false })
+            }
           >
             ▶ <span>{t('Play collection')}</span>
           </button>
           <button
             className="play-collection"
             disabled={!songs.length || loading}
-            onClick={() => player.current?.start(songs, { shuffle: true })}
+            onClick={() =>
+              player.current?.start(orderedSongs, { shuffle: true })
+            }
           >
             ⤨ <span>{t('Shuffle play')}</span>
           </button>
@@ -436,6 +453,34 @@ export function App() {
           <h2>
             {selected === null ? t('Your songs') : t('Songs in this tag')}
           </h2>
+          <div className="song-sort">
+            <label>
+              {t('Sort by')}
+              <select
+                value={sortBy}
+                onChange={(event) => setSortBy(event.target.value as SongSort)}
+              >
+                <option value="addedAt">{t('Date added')}</option>
+                <option value="title">{t('Song title')}</option>
+                <option value="artist">{t('Artist')}</option>
+                <option value="album">{t('Album')}</option>
+              </select>
+            </label>
+            <select
+              aria-label={t('Sort direction')}
+              value={sortDirection}
+              onChange={(event) =>
+                setSortDirection(event.target.value as SortDirection)
+              }
+            >
+              <option value="asc">
+                {sortBy === 'addedAt' ? t('Oldest first') : t('A to Z')}
+              </option>
+              <option value="desc">
+                {sortBy === 'addedAt' ? t('Newest first') : t('Z to A')}
+              </option>
+            </select>
+          </div>
           <div className="song-search-wrap">
             <input
               className="song-search"
@@ -556,6 +601,18 @@ export function App() {
                     <span className="song-artists">
                       {song.artists.join(' · ')}
                     </span>
+                    {sortBy === 'album' && (
+                      <span className="song-artists">
+                        {song.album ?? t('Unknown album')}
+                      </span>
+                    )}
+                    {sortBy === 'addedAt' && (
+                      <span className="song-artists">
+                        {song.addedAt === undefined
+                          ? t('Unknown date')
+                          : dateFormat.format(song.addedAt)}
+                      </span>
+                    )}
                   </div>
                 </div>
                 <span role="cell" className="source-label">

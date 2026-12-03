@@ -51,6 +51,12 @@ const order = (
   a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }) ||
   a.id - b.id;
 
+function albumName(value: unknown) {
+  if (value == null || (typeof value === 'string' && !value.trim()))
+    return undefined;
+  return text(value, 'Album name', 500);
+}
+
 function rows(
   input: Record<string, unknown>,
   key: string,
@@ -79,11 +85,23 @@ export class LibraryStore {
       const row = object(value);
       if (typeof row.videoId !== 'string' || !/^[\w-]{11}$/.test(row.videoId))
         throw new AppError(400, 'Invalid library song.');
+      const album = albumName(row.album),
+        addedAt = row.addedAt;
+      if (
+        addedAt !== undefined &&
+        (typeof addedAt !== 'number' ||
+          !Number.isSafeInteger(addedAt) ||
+          addedAt <= 0 ||
+          addedAt > 8.64e15)
+      )
+        throw new AppError(400, 'Invalid song addition date.');
       return {
         id: id(row.id),
         videoId: row.videoId,
         title: text(row.title, 'Title', 500),
         artists: artistNames(row.artists),
+        ...(album !== undefined && { album }),
+        ...(addedAt !== undefined && { addedAt }),
       };
     });
     const tags = rows(input, 'tags', 20_000).map((value) => {
@@ -402,6 +420,9 @@ export class LibraryStore {
       title = text(input.title, 'Title', 500),
       artists = artistNames(input.artists);
     const previous = songId === undefined ? undefined : this.song(songId);
+    const album =
+      input.album === undefined ? previous?.album : albumName(input.album);
+    const addedAt = previous ? previous.addedAt : Date.now();
     const duplicate = this.data.songs.find(
       (song) => song.videoId === video && song.id !== songId,
     );
@@ -413,7 +434,14 @@ export class LibraryStore {
       );
     const result = songId ?? this.takeID('nextSongId');
     this.data.songs = this.data.songs.filter((song) => song.id !== result);
-    this.data.songs.push({ id: result, videoId: video, title, artists });
+    this.data.songs.push({
+      id: result,
+      videoId: video,
+      title,
+      artists,
+      ...(album !== undefined && { album }),
+      ...(addedAt !== undefined && { addedAt }),
+    });
     if (
       !previous ||
       JSON.stringify(previous.artists) !== JSON.stringify(artists)
@@ -531,7 +559,11 @@ export class LibraryStore {
     let imported = 0,
       existing = 0;
     for (const track of playlist.tracks) {
-      const previous = this.findByVideoId(track.videoId);
+      const previous = this.data.songs.find(
+        (song) => song.videoId === track.videoId,
+      );
+      if (previous && !previous.album && track.album)
+        previous.album = albumName(track.album);
       const songId =
         previous?.id ??
         this.saveSong({
@@ -549,7 +581,8 @@ export class LibraryStore {
     const songs = new Map<number, number>(),
       tags = new Map<number, number>(),
       existing = new Set<number>();
-    for (const track of incoming.songs) {
+    // Older exports have song IDs but no dates and can be ordered by title.
+    for (const track of incoming.songs.sort((a, b) => a.id - b.id)) {
       const previous = this.findByVideoId(track.videoId);
       if (previous) {
         songs.set(track.id, previous.id);
