@@ -33,6 +33,11 @@ const label = (value: unknown) =>
         .join('');
 const browseID = (run: unknown) =>
   field(field(field(run, 'navigationEndpoint'), 'browseEndpoint'), 'browseId');
+const albumCredit = (credits: ReturnType<typeof runs>) =>
+  credits
+    .filter((run) => String(browseID(run)).startsWith('MPRE'))
+    .map((run) => (typeof run.text === 'string' ? run.text.trim() : ''))
+    .find((name) => name && name.length <= 500);
 
 function catalogTracks(value: unknown, panel = false): CatalogSong[] {
   const tracks: CatalogSong[] = [];
@@ -76,10 +81,12 @@ function catalogTracks(value: unknown, panel = false): CatalogSong[] {
       !artists.length
     )
       continue;
+    const album = albumCredit(credits);
     tracks.push({
       videoId: id,
       title: text(title, 'Title', 500),
       artists: artistNames(artists),
+      ...(album && { album }),
     });
   }
   return [...new Map(tracks.map((track) => [track.videoId, track])).values()];
@@ -123,13 +130,7 @@ export class MusicCatalog {
             ),
           ),
         );
-        title = String(
-          credits.find(
-            (run) =>
-              typeof browseID(run) === 'string' &&
-              String(browseID(run)).startsWith('MPRE'),
-          )?.text ?? '',
-        );
+        title = albumCredit(credits) ?? '';
         if (title) break;
       }
     }
@@ -163,8 +164,15 @@ export class MusicCatalog {
           const track = catalogTracks({
             musicResponsiveListItemRenderer: row,
           })[0];
-          if (track) tracks.set(track.videoId, track);
-          else skipped++;
+          if (track) {
+            if (
+              !track.album &&
+              playlistId.startsWith('OLA') &&
+              title.length <= 500
+            )
+              track.album = title;
+            tracks.set(track.videoId, track);
+          } else skipped++;
         }
       }
       const continuation = containers

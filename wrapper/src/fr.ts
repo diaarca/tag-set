@@ -1,4 +1,18 @@
 export const french: Record<string, string> = {
+  'Sort by': 'Trier par',
+  'Sort direction': 'Ordre de tri',
+  'Date added': 'Date d’ajout',
+  Artist: 'Artiste',
+  Album: 'Album',
+  'Oldest first': 'Les plus anciens',
+  'Newest first': 'Les plus récents',
+  'A to Z': 'A à Z',
+  'Z to A': 'Z à A',
+  'Unknown album': 'Album inconnu',
+  'Unknown date': 'Date inconnue',
+  'Invalid song addition date.': 'Date d’ajout invalide.',
+  'Album name must contain 1–500 characters.':
+    'Le nom de l’album doit contenir entre 1 et 500 caractères.',
   '{0} selected': '{0} sélectionnés',
   'Select {0}': 'Sélectionner {0}',
   'Select all visible songs': 'Sélectionner tous les morceaux visibles',

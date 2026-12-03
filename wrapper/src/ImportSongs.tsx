@@ -69,9 +69,8 @@ export function ImportSongs({
   const importResult = (track: CatalogSong) =>
     void run(async () => {
       await api('/songs', 'POST', {
+        ...track,
         url: `https://music.youtube.com/watch?v=${track.videoId}`,
-        title: track.title,
-        artists: track.artists,
       });
       onAdded();
     }, onAdded);

@@ -14,6 +14,7 @@ app.whenReady().then(async () => {
       videoId: String(id).padStart(11, '0'),
       title: `Song ${id}`,
       artists: ['Artist'],
+      ...(id > 1 && { addedAt: Date.UTC(2026, 0, 4 - id) }),
     }));
     let saved = JSON.stringify({
       version: 1,
@@ -348,10 +349,20 @@ app.whenReady().then(async () => {
       await evaluate("!!document.querySelector('dialog[open]')"),
       false,
     );
+    await evaluate(`(() => {
+      const select = document.querySelector('.song-sort label select');
+      select.value = 'addedAt';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await waitFor(
+      "Array.from(document.querySelectorAll('.song-name'), item => item.textContent).join(',') === 'Song 1,Song 3,Song 2'",
+    );
     await evaluate(
       "document.querySelector('.primary.play-collection').click()",
     );
-    await waitFor("document.querySelectorAll('.queue-list li').length === 2");
+    await waitFor(
+      "Array.from(document.querySelectorAll('.queue-list strong'), item => item.textContent).join(',') === 'Song 3,Song 2'",
+    );
     await typeInto('Search songs', 'Song 2');
     await waitFor(
       "document.querySelectorAll('.song-row').length === 1 && !document.querySelector('.song-selection')",

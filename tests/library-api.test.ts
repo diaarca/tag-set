@@ -253,6 +253,12 @@ test('library catalog reads complete playlist continuations without importing re
                         browseEndpoint: { browseId: 'UCartist' },
                       },
                     },
+                    {
+                      text: 'Playlist track album',
+                      navigationEndpoint: {
+                        browseEndpoint: { browseId: 'MPREb_album' },
+                      },
+                    },
                   ]
                 : [],
             },
@@ -315,14 +321,24 @@ test('library catalog reads complete playlist continuations without importing re
   const library = new LibraryStore(JSON.parse(disk.value!));
   assert.equal(library.song(1).title, 'Edited title');
   assert.deepEqual(library.song(1).artists, ['My artist']);
+  assert.equal(library.song(1).album, 'Playlist track album');
+  assert.equal(library.song(2).album, 'Playlist track album');
   assert.equal(
     library.tags().find((tag) => tag.name === 'Playlist')!.songCount,
     2,
   );
+  await client.request('/songs/1', 'PUT', {
+    url: 'https://youtu.be/abcdefghijk',
+    title: 'Edited title',
+    artists: ['My artist'],
+    album: 'My album',
+  });
   await client.request('/playlists/import', 'POST', {
     url: 'https://music.youtube.com/playlist?list=PL123456789',
   });
-  assert.equal(new LibraryStore(JSON.parse(disk.value!)).songs().length, 2);
+  const reimported = new LibraryStore(JSON.parse(disk.value!));
+  assert.equal(reimported.songs().length, 2);
+  assert.equal(reimported.song(1).album, 'My album');
 });
 
 test('catalog imports preserve artist credits and reject failures without saving', async () => {
@@ -330,11 +346,18 @@ test('catalog imports preserve artist credits and reject failures without saving
     videoId: 'abcdefghijk',
     title: 'A collaboration',
     artists: ['First', 'Second'],
+    album: 'Together',
   };
-  const credits = track.artists.map((text, index) => ({
-    text,
-    navigationEndpoint: { browseEndpoint: { browseId: `UC${index}` } },
-  }));
+  const credits = [
+    ...track.artists.map((text, index) => ({
+      text,
+      navigationEndpoint: { browseEndpoint: { browseId: `UC${index}` } },
+    })),
+    {
+      text: track.album,
+      navigationEndpoint: { browseEndpoint: { browseId: 'MPREb_together' } },
+    },
+  ];
   let mode = 'valid';
   const lookups: string[] = [];
   const disk = memoryHost();
@@ -387,6 +410,7 @@ test('catalog imports preserve artist credits and reject failures without saving
   });
   const store = new LibraryStore(JSON.parse(disk.value!));
   assert.deepEqual(store.song(1).artists, track.artists);
+  assert.equal(store.song(1).album, track.album);
   assert.deepEqual(
     store.tags().map((tag) => tag.name),
     track.artists,

@@ -404,6 +404,7 @@ h1 {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 15px;
   padding: 26px 0 20px;
 }
@@ -412,6 +413,22 @@ h1 {
   letter-spacing: -0.3px;
   margin: 0;
   white-space: nowrap;
+}
+.song-sort,
+.song-sort label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.song-sort {
+  color: var(--muted);
+  font-size: 12px;
+}
+.song-sort select {
+  width: auto;
+  max-width: 100%;
+  padding: 6px 8px;
 }
 .song-search-wrap {
   position: relative;
@@ -1066,9 +1083,6 @@ textarea {
   .song-row {
     grid-template-columns: 24px 28px minmax(0, 1fr) 32px;
     gap: 7px;
-  }
-  .songs-toolbar {
-    flex-wrap: wrap;
   }
   .song-search-wrap {
     width: 100%;

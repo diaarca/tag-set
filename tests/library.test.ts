@@ -8,6 +8,35 @@ const songInput = (index: number, artists = ['Daft Punk']) => ({
   artists,
 });
 
+test('album and date survive edits and transfer while legacy song order stays intact', () => {
+  const store = new LibraryStore();
+  const first = store.saveSong({ ...songInput(1), title: 'Zulu' });
+  const second = store.saveSong({ ...songInput(2), title: 'Alpha' });
+  const legacy = store.exportLibrary();
+  for (const song of legacy.songs) delete song.addedAt;
+  const upgraded = new LibraryStore(legacy);
+  upgraded.saveSong(
+    { ...songInput(1), title: 'Zulu', album: ' Old album ' },
+    first,
+  );
+  assert.equal(upgraded.song(first).addedAt, undefined);
+  const third = upgraded.saveSong({ ...songInput(3), album: 'New album' });
+  const addedAt = upgraded.song(third).addedAt;
+  assert.ok(addedAt && addedAt > 0);
+  upgraded.saveSong({ ...songInput(3), title: 'Edited title' }, third);
+  assert.equal(upgraded.song(third).addedAt, addedAt);
+
+  const restored = new LibraryStore();
+  restored.merge(upgraded.exportLibrary());
+  assert.deepEqual(restored.song(first), upgraded.song(first));
+  assert.deepEqual(restored.song(second), upgraded.song(second));
+  assert.deepEqual(restored.song(third), upgraded.song(third));
+  assert.equal(restored.song(first).album, 'Old album');
+  restored.saveSong({ ...songInput(3), album: '' }, third);
+  assert.equal(restored.song(third).album, undefined);
+  assert.equal(restored.song(third).addedAt, addedAt);
+});
+
 test('bulk tag removal excludes inherited and artist membership without changing other songs or credits', () => {
   const store = new LibraryStore();
   const first = store.saveSong(songInput(1));
