@@ -533,7 +533,7 @@ private final class WrapperController: UIViewController, WKNavigationDelegate,
   }
   private func catalog(_ value: Any?) async throws -> Any {
     guard let input = value as? [String: Any], let endpoint = input["endpoint"] as? String,
-      ["search", "next", "browse"].contains(endpoint), var body = input["body"] as? [String: Any]
+      ["search", "next", "browse", "player"].contains(endpoint), var body = input["body"] as? [String: Any]
     else { throw failure("Invalid catalog request.") }
     let formatter = DateFormatter()
     formatter.locale = Locale(identifier: "en_US_POSIX")

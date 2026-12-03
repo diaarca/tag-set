@@ -3,7 +3,7 @@ import { AppError } from '../../shared/errors.js';
 import { artistNames, text } from '../../shared/validation.js';
 
 type Transport = (
-  endpoint: 'search' | 'next' | 'browse',
+  endpoint: 'search' | 'next' | 'browse' | 'player',
   body: Record<string, unknown>,
 ) => Promise<unknown>;
 const record = (value: unknown): Record<string, unknown> =>
@@ -38,6 +38,10 @@ const albumCredit = (credits: ReturnType<typeof runs>) =>
     .filter((run) => String(browseID(run)).startsWith('MPRE'))
     .map((run) => (typeof run.text === 'string' ? run.text.trim() : ''))
     .find((name) => name && name.length <= 500);
+const panelCredits = (row: Record<string, unknown>) => [
+  ...runs(row.longBylineText),
+  ...runs(row.shortBylineText),
+];
 
 function catalogTracks(value: unknown, panel = false): CatalogSong[] {
   const tracks: CatalogSong[] = [];
@@ -59,9 +63,7 @@ function catalogTracks(value: unknown, panel = false): CatalogSong[] {
           'videoId',
         ));
     const title = label(panel ? row.title : columns[0]);
-    const credits = panel
-      ? [...runs(row.longBylineText), ...runs(row.shortBylineText)]
-      : columns.slice(1).flatMap(runs);
+    const credits = panel ? panelCredits(row) : columns.slice(1).flatMap(runs);
     const artists = [
       ...new Set(
         credits
@@ -113,6 +115,50 @@ export class MusicCatalog {
         'YouTube Music did not return this song’s title and artist credits. You can enter them manually.',
       );
     return track;
+  }
+  async availability(videoId: string) {
+    const page = await this.transport('player', { videoId, isAudioOnly: true });
+    const details = field(page, 'playabilityStatus');
+    const status = field(details, 'status');
+    const reason = field(details, 'reason');
+    if (
+      status === 'OK' ||
+      (reason === 'The page needs to be reloaded.' &&
+        field(field(page, 'videoDetails'), 'videoId') === videoId)
+    )
+      return { status: 'available' } as const;
+    if (
+      ['ERROR', 'UNPLAYABLE', 'LOGIN_REQUIRED'].includes(String(status)) &&
+      typeof reason === 'string' &&
+      /^(?:video unavailable\b|this video is (?:private|unavailable|no longer available|not available)\b|the uploader has not made this video available in your country\b)/i.test(
+        reason,
+      )
+    )
+      return {
+        status: 'unavailable',
+        reason: [
+          reason,
+          label(
+            field(
+              field(
+                field(details, 'errorScreen'),
+                'playerErrorMessageRenderer',
+              ),
+              'subreason',
+            ),
+          ),
+        ]
+          .filter(Boolean)
+          .join(' '),
+      } as const;
+    return { status: 'unknown' } as const;
+  }
+  async album(videoId: string) {
+    const page = await this.transport('next', { videoId, isAudioOnly: true });
+    const row = nodes('playlistPanelVideoRenderer', page).find(
+      (row) => row.videoId === videoId,
+    );
+    return row && albumCredit(panelCredits(row));
   }
   async playlist(playlistId: string): Promise<CatalogPlaylist> {
     let page = await this.transport('browse', { browseId: `VL${playlistId}` });

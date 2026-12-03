@@ -38,3 +38,10 @@ export async function api<T>(
 export async function exportLibrary() {
   await request('exportLibrary', JSON.stringify(await api('/library/export')));
 }
+
+export function refreshLibraryFromYouTube(
+  signal: AbortSignal,
+  onProgress: (completed: number, total: number) => void,
+) {
+  return local.refreshFromYouTube(signal, onProgress);
+}

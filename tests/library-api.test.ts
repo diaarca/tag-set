@@ -44,6 +44,113 @@ const offlineCatalog = new MusicCatalog(async () => {
   throw new Error('Network unavailable');
 });
 
+test('refresh checks every song, reports explicit unavailability, and only fills missing albums', async () => {
+  const original = new LibraryStore();
+  for (const index of [1, 2, 3, 4, 5, 6])
+    original.saveSong({
+      ...song(index),
+      ...(index === 2 && { album: 'My edited album' }),
+    });
+  const tagId = original.createTag({ name: 'Focus' });
+  original.assign(1, tagId, true);
+  const disk = memoryHost(JSON.stringify(original.snapshot()));
+  const requested = new Set<number>();
+  const albumLookups = new Set<number>();
+  const catalog = new MusicCatalog(async (endpoint, { videoId }) => {
+    const index = Number(videoId);
+    if (endpoint === 'player') {
+      requested.add(index);
+      if (index === 4) throw new Error('Timed out');
+      const failures: Partial<Record<number, [string, string]>> = {
+        1: ['UNPLAYABLE', 'The page needs to be reloaded.'],
+        3: ['ERROR', 'Video unavailable'],
+        5: ['LOGIN_REQUIRED', 'Sign in to confirm you’re not a bot'],
+        6: [
+          'UNPLAYABLE',
+          'The uploader has not made this video available in your country',
+        ],
+      };
+      const [status, reason] = failures[index] ?? ['OK', undefined];
+      return {
+        playabilityStatus: { status, reason },
+        videoDetails: { videoId },
+      };
+    }
+    assert.equal(endpoint, 'next');
+    albumLookups.add(index);
+    if (index === 4) throw new Error('Timed out');
+    const panelRow = (id: unknown) => ({
+      playlistPanelVideoRenderer: {
+        videoId: id,
+        longBylineText: {
+          runs: [
+            {
+              text: 'Catalog album',
+              navigationEndpoint: {
+                browseEndpoint: { browseId: 'MPREb_album' },
+              },
+            },
+          ],
+        },
+      },
+    });
+    return [
+      panelRow('other_song_'),
+      ...(index === 1 ? [panelRow(videoId)] : []),
+    ];
+  });
+  const client = new LibraryApi(disk.host, catalog);
+  const progress: number[] = [];
+  const report = await client.refreshFromYouTube(
+    new AbortController().signal,
+    (completed) => progress.push(completed),
+  );
+  assert.deepEqual(requested, new Set([1, 2, 3, 4, 5, 6]));
+  assert.deepEqual(albumLookups, new Set([1, 3, 4, 5, 6]));
+  assert.deepEqual(progress, [0, 1, 2, 3, 4, 5, 6]);
+  assert.equal(report.albumsAdded, 1);
+  assert.equal(report.unverified, 2);
+  assert.equal(report.albumErrors, 1);
+  assert.deepEqual(
+    report.unavailable.map(({ song }) => song.id),
+    [3, 6],
+  );
+  const expected = original.snapshot();
+  expected.songs[0].album = 'Catalog album';
+  assert.deepEqual(JSON.parse(disk.value!), expected);
+  assert.equal(disk.writes, 1);
+});
+
+test('library refresh can be cancelled and a library change invalidates an in-progress scan', async () => {
+  const original = new LibraryStore();
+  original.saveSong(song(1));
+  const disk = memoryHost(JSON.stringify(original.snapshot()));
+  let markStarted!: () => void;
+  const started = new Promise<void>((resolve) => (markStarted = resolve));
+  let finishPlayer!: (value: unknown) => void;
+  const player = new Promise<unknown>((resolve) => (finishPlayer = resolve));
+  const catalog = new MusicCatalog((endpoint) => {
+    if (endpoint === 'next') return Promise.resolve({});
+    markStarted();
+    return player;
+  });
+  const client = new LibraryApi(disk.host, catalog);
+  const controller = new AbortController();
+  const cancelled = client.refreshFromYouTube(controller.signal, () => {});
+  const stale = client.refreshFromYouTube(
+    new AbortController().signal,
+    () => {},
+  );
+  await started;
+  controller.abort();
+  await client.request('/library', 'DELETE');
+  finishPlayer({ playabilityStatus: { status: 'OK' } });
+  await assert.rejects(cancelled, { name: 'AbortError' });
+  await assert.rejects(stale, /library changed during the refresh/);
+  assert.equal(disk.writes, 1);
+  assert.deepEqual(new LibraryStore(JSON.parse(disk.value!)).songs(), []);
+});
+
 test('bulk edits persist once, validate every song, and preserve the library on write failure', async () => {
   const original = new LibraryStore();
   const first = original.saveSong(song(1));

@@ -1,7 +1,7 @@
 export async function catalogRequest(value) {
   if (
     !value ||
-    !['search', 'next', 'browse'].includes(value.endpoint) ||
+    !['search', 'next', 'browse', 'player'].includes(value.endpoint) ||
     !value.body ||
     typeof value.body !== 'object' ||
     Array.isArray(value.body)
