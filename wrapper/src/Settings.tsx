@@ -3,6 +3,7 @@ import { api } from './api';
 import { usePreferences, useTranslation } from './Preferences';
 import { GitHubSharing } from './GitHubSharing';
 import { LibraryLocation } from './LibraryLocation';
+import { LibraryRefresh } from './LibraryRefresh';
 import { isAndroid, nativeAudio } from './host';
 
 export function Settings({
@@ -118,6 +119,7 @@ export function Settings({
           </fieldset>
         </form>
       </section>
+      <LibraryRefresh onUpdated={onImported} />
       {!isAndroid && (
         <>
           <LibraryLocation onChanged={onLibraryChanged} />

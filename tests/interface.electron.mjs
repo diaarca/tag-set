@@ -120,6 +120,30 @@ app.whenReady().then(async () => {
         return null;
       }
       if (operation === 'catalog') {
+        const { videoId } = payload.body;
+        if (payload.endpoint === 'player')
+          return {
+            playabilityStatus:
+              videoId === songs[2].videoId
+                ? { status: 'ERROR', reason: 'Video unavailable' }
+                : { status: 'OK' },
+          };
+        if (payload.endpoint === 'next')
+          return {
+            playlistPanelVideoRenderer: {
+              videoId: songs[0].videoId,
+              longBylineText: {
+                runs: [
+                  {
+                    text: 'Catalog album',
+                    navigationEndpoint: {
+                      browseEndpoint: { browseId: 'MPRE_album' },
+                    },
+                  },
+                ],
+              },
+            },
+          };
         assert.equal(payload.endpoint, 'search');
         const { query } = payload.body;
         assert.ok(['Catalog', 'Saved only'].includes(query));
@@ -406,6 +430,14 @@ app.whenReady().then(async () => {
         (command) => command.type === 'normalization' && command.enabled,
       ),
     );
+    await evaluate(
+      "Array.from(document.querySelectorAll('dialog button')).find(button => button.textContent === 'Refresh from YouTube Music').click()",
+    );
+    await waitFor(
+      "document.querySelector('.unavailable-songs li')?.textContent.includes('Song 3')",
+    );
+    assert.equal(JSON.parse(saved).songs[0].album, 'Catalog album');
+    assert.equal(JSON.parse(saved).songs.length, 3);
     await evaluate(
       'document.querySelector(\'[aria-label="Close dialog"]\').click()',
     );

@@ -1,4 +1,27 @@
 export const french: Record<string, string> = {
+  'YouTube Music library check':
+    'Vérification de la bibliothèque YouTube Music',
+  'Check every saved song for availability and fill in missing album names. Results use the public YouTube Music catalog. Playback access can vary by account and region.':
+    'Vérifiez la disponibilité de tous les morceaux enregistrés et complétez les noms d’album manquants. Les résultats proviennent du catalogue public de YouTube Music. La lecture peut dépendre de votre compte et de votre région.',
+  'Refresh from YouTube Music': 'Actualiser depuis YouTube Music',
+  'Starting library refresh…':
+    'Démarrage de l’actualisation de la bibliothèque…',
+  'Cancelling refresh…': 'Annulation de l’actualisation…',
+  '{0} of {1} songs checked': '{0} morceaux vérifiés sur {1}',
+  'The library has no songs to check.':
+    'La bibliothèque ne contient aucun morceau à vérifier.',
+  'Songs checked: {0}. Album names added: {1}.':
+    'Morceaux vérifiés : {0}. Noms d’album ajoutés : {1}.',
+  'Unavailable songs: {0}': 'Morceaux indisponibles : {0}',
+  'YouTube Music reported no unavailable songs.':
+    'YouTube Music n’a signalé aucun morceau indisponible.',
+  'Availability could not be verified for {0} songs.':
+    'La disponibilité de {0} morceaux n’a pas pu être vérifiée.',
+  'Album lookups failed for {0} songs.':
+    'La recherche d’album a échoué pour {0} morceaux.',
+  'The library refresh failed.': 'L’actualisation de la bibliothèque a échoué.',
+  'The library changed during the refresh. Run it again.':
+    'La bibliothèque a changé pendant l’actualisation. Relancez-la.',
   'Sort by': 'Trier par',
   'Sort direction': 'Ordre de tri',
   'Date added': 'Date d’ajout',

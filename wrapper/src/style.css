@@ -998,6 +998,13 @@ textarea {
 .settings-section {
   margin-top: 0;
 }
+.unavailable-songs {
+  padding-inline-start: 20px;
+  overflow-wrap: anywhere;
+}
+.unavailable-songs li + li {
+  margin-top: 8px;
+}
 .delete-area p {
   color: #d7b8a5;
   line-height: 1.8;

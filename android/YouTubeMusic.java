@@ -303,7 +303,8 @@ final class YouTubeMusic {
 
     static JSONObject catalog(JSONObject request) throws Exception {
         String endpoint = request.getString("endpoint");
-        if (!"search".equals(endpoint) && !"next".equals(endpoint) && !"browse".equals(endpoint))
+        if (!"search".equals(endpoint) && !"next".equals(endpoint) && !"browse".equals(endpoint)
+            && !"player".equals(endpoint))
             throw new IOException("Invalid catalog request.");
         String version = "1." + LocalDate.now(ZoneOffset.UTC).format(DateTimeFormatter.BASIC_ISO_DATE) + ".01.00";
         JSONObject data = request.getJSONObject("body");

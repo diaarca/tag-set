@@ -1,4 +1,5 @@
 import { AppError } from '../../shared/errors.js';
+import type { Song } from '../../shared/types.js';
 import {
   id,
   object,
@@ -18,6 +19,14 @@ export interface LibraryHost {
     previous: string | null,
   ): Promise<string>;
 }
+export interface LibraryRefreshResult {
+  total: number;
+  albumsAdded: number;
+  unavailable: { song: Song; reason: string }[];
+  unverified: number;
+  albumErrors: number;
+}
+
 export class LibraryApi {
   private library?: LibraryStore;
   private previous: string | null = null;
@@ -28,7 +37,72 @@ export class LibraryApi {
     private catalog: MusicCatalog,
   ) {}
   request(path: string, method = 'GET', body?: unknown): Promise<unknown> {
-    const result = this.tail.then(() => this.perform(path, method, body));
+    return this.enqueue(() => this.perform(path, method, body));
+  }
+  async refreshFromYouTube(
+    signal: AbortSignal,
+    onProgress: (completed: number, total: number) => void,
+  ): Promise<LibraryRefreshResult> {
+    const library = await this.enqueue(() => this.getLibrary());
+    const songs = library.songs();
+    const albums = new Map<string, string>();
+    const unavailable = new Map<number, string>();
+    let unverified = 0;
+    let albumErrors = 0;
+    let completed = 0;
+    let next = 0;
+    onProgress(0, songs.length);
+    const worker = async () => {
+      while (!signal.aborted && next < songs.length) {
+        const song = songs[next++];
+        const result = await this.catalog
+          .availability(song.videoId)
+          .catch(() => ({ status: 'unknown' }) as const);
+        if (signal.aborted) return;
+        if (result.status === 'unavailable')
+          unavailable.set(song.id, result.reason);
+        if (result.status === 'unknown') unverified++;
+        if (!song.album) {
+          try {
+            const album = await this.catalog.album(song.videoId);
+            if (album) albums.set(song.videoId, album);
+          } catch {
+            albumErrors++;
+          }
+        }
+        if (!signal.aborted) onProgress(++completed, songs.length);
+      }
+    };
+    await Promise.all(
+      Array.from({ length: Math.min(3, songs.length) }, worker),
+    );
+    const albumsAdded = await this.enqueue(async () => {
+      signal.throwIfAborted();
+      if ((await this.getLibrary()) !== library)
+        throw new AppError(
+          409,
+          'The library changed during the refresh. Run it again.',
+        );
+      signal.throwIfAborted();
+      if (!albums.size) return 0;
+      const staged = new LibraryStore(library.snapshot());
+      const updated = staged.fillMissingAlbums(albums);
+      if (updated) await this.persist(staged);
+      return updated;
+    });
+    return {
+      total: songs.length,
+      albumsAdded,
+      unavailable: songs.flatMap((song) => {
+        const reason = unavailable.get(song.id);
+        return reason ? [{ song, reason }] : [];
+      }),
+      unverified,
+      albumErrors,
+    };
+  }
+  private enqueue<T>(operation: () => Promise<T>): Promise<T> {
+    const result = this.tail.then(operation);
     this.tail = result.then(
       () => undefined,
       () => undefined,
@@ -81,31 +155,25 @@ export class LibraryApi {
       this.blocked = undefined;
       return library.library();
     }
-    if (this.blocked) throw this.blocked;
-    if (!this.library) {
-      this.previous = await this.host.read();
-      this.library = new LibraryStore(
-        this.previous === null ? undefined : JSON.parse(this.previous),
-      );
-    }
+    const library = await this.getLibrary();
     if (method === 'GET') {
-      if (url.pathname === '/library') return this.library.library();
+      if (url.pathname === '/library') return library.library();
       if (url.pathname === '/library/export') {
         if ((await this.host.read()) !== this.previous)
           throw new AppError(
             409,
             'The library changed outside TagSet. Reload it before exporting or sharing.',
           );
-        return this.library.exportLibrary();
+        return library.exportLibrary();
       }
       if (url.pathname === '/songs')
-        return this.library.songs(
+        return library.songs(
           url.searchParams.has('tagId')
             ? id(url.searchParams.get('tagId'))
             : undefined,
         );
       const song = /^\/songs\/(\d+)$/.exec(url.pathname);
-      if (song) return this.library.details(id(song[1]));
+      if (song) return library.details(id(song[1]));
       if (url.pathname === '/catalog/search')
         return this.catalog.search(
           text(url.searchParams.get('q'), 'Search query'),
@@ -113,12 +181,24 @@ export class LibraryApi {
       throw new AppError(404, 'Not found.');
     }
     const resetting = method === 'DELETE' && url.pathname === '/library';
-    const staged = new LibraryStore(
-      resetting ? undefined : this.library.snapshot(),
-    );
+    const staged = new LibraryStore(resetting ? undefined : library.snapshot());
     const result = resetting
       ? staged.library()
       : await this.mutate(staged, url.pathname, method, body);
+    await this.persist(staged);
+    return result;
+  }
+  private async getLibrary() {
+    if (this.blocked) throw this.blocked;
+    if (!this.library) {
+      this.previous = await this.host.read();
+      this.library = new LibraryStore(
+        this.previous === null ? undefined : JSON.parse(this.previous),
+      );
+    }
+    return this.library;
+  }
+  private async persist(staged: LibraryStore) {
     const data = JSON.stringify(staged.snapshot());
     if (new TextEncoder().encode(data).byteLength > 8 * 1024 * 1024)
       throw new AppError(
@@ -135,7 +215,6 @@ export class LibraryApi {
     }
     this.previous = data;
     this.library = staged;
-    return result;
   }
   private async mutate(
     store: LibraryStore,

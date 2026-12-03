@@ -207,6 +207,17 @@ export class LibraryStore {
     const song = this.data.songs.find((song) => song.videoId === videoId);
     return song ? structuredClone(song) : undefined;
   }
+  fillMissingAlbums(albums: ReadonlyMap<string, string>) {
+    let updated = 0;
+    for (const song of this.data.songs) {
+      const album = albums.get(song.videoId);
+      if (!song.album && album) {
+        song.album = albumName(album);
+        updated++;
+      }
+    }
+    return updated;
+  }
   private adjacency() {
     const result = new Map<number, number[]>();
     for (const edge of this.data.edges) {
