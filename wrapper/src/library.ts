@@ -20,14 +20,17 @@ interface StoredTag {
   name: string;
   pinned: boolean;
   artist: boolean;
+  album?: boolean;
 }
+type AutomaticTag = 'artist' | 'album';
 interface Assignment {
   songId: number;
   tagId: number;
-  origin: 'manual' | 'artist' | 'excluded';
+  origin: 'manual' | AutomaticTag | 'excluded';
 }
 export interface LibraryData {
   version: 1;
+  albumTagsInitialized: true;
   nextSongId: number;
   nextTagId: number;
   songs: Song[];
@@ -37,6 +40,7 @@ export interface LibraryData {
 }
 const empty = (): LibraryData => ({
   version: 1,
+  albumTagsInitialized: true,
   nextSongId: 1,
   nextTagId: 1,
   songs: [],
@@ -110,11 +114,14 @@ export class LibraryStore {
         throw new AppError(400, 'Invalid library pin state.');
       if (row.artist !== undefined && typeof row.artist !== 'boolean')
         throw new AppError(400, 'Invalid library artist tag state.');
+      if (row.album !== undefined && typeof row.album !== 'boolean')
+        throw new AppError(400, 'Invalid library album tag state.');
       return {
         id: id(row.id),
-        name: text(row.name, 'Tag name'),
+        name: text(row.name, 'Tag name', row.album ? 500 : 200),
         pinned: row.pinned,
         artist: row.artist === true,
+        ...(row.album === true && { album: true }),
       };
     });
     const songIDs = new Set(songs.map((song) => song.id));
@@ -143,17 +150,17 @@ export class LibraryStore {
       if (
         !songIDs.has(songId) ||
         !tagIDs.has(tagId) ||
-        !['manual', 'artist', 'excluded'].includes(String(row.origin))
+        !['manual', 'artist', 'album', 'excluded'].includes(String(row.origin))
       )
         throw new AppError(400, 'Invalid library assignment.');
       return { songId, tagId, origin: row.origin as Assignment['origin'] };
     });
-    const artistTags = new Set(
-      assignments
-        .filter((row) => row.origin === 'artist')
-        .map((row) => row.tagId),
+    const tagsById = new Map<number, StoredTag>(
+      tags.map((tag) => [tag.id, tag]),
     );
-    for (const tag of tags) tag.artist ||= artistTags.has(tag.id);
+    for (const { tagId, origin } of assignments)
+      if (origin === 'artist' || origin === 'album')
+        tagsById.get(tagId)![origin] = true;
     const unique = <T>(values: T[], key: (value: T) => string) => [
       ...new Map(values.map((value) => [key(value), value])).values(),
     ];
@@ -170,6 +177,7 @@ export class LibraryStore {
     };
     this.data = {
       version: 1,
+      albumTagsInitialized: true,
       songs,
       tags,
       edges: unique(edges, (edge) => `${edge.parentId}:${edge.childId}`),
@@ -181,7 +189,18 @@ export class LibraryStore {
       nextTagId: next(input.nextTagId, tagIDs),
     };
     this.assertAcyclic();
-    this.pruneEmptyArtistTags();
+    // Backfill older libraries once so a deleted album tag stays deleted.
+    if (input.albumTagsInitialized !== true) {
+      const byName = new Map(tags.map((tag) => [tag.name.toLowerCase(), tag]));
+      for (const song of [...songs].sort((a, b) => a.id - b.id))
+        this.addAutomaticTags(
+          song.id,
+          'album',
+          song.album ? [song.album] : [],
+          byName,
+        );
+    }
+    this.pruneEmptyAutomaticTags();
   }
   snapshot(): LibraryData {
     return structuredClone(this.data);
@@ -189,6 +208,7 @@ export class LibraryStore {
   exportLibrary() {
     return {
       version: 1,
+      albumTagsInitialized: this.data.albumTagsInitialized,
       ...this.library(),
       assignments: structuredClone(this.data.assignments),
     };
@@ -208,15 +228,29 @@ export class LibraryStore {
     return song ? structuredClone(song) : undefined;
   }
   fillMissingAlbums(albums: ReadonlyMap<string, string>) {
+    const byName = new Map(
+      this.data.tags.map((tag) => [tag.name.toLowerCase(), tag]),
+    );
     let updated = 0;
     for (const song of this.data.songs) {
-      const album = albums.get(song.videoId);
-      if (!song.album && album) {
-        song.album = albumName(album);
+      if (
+        !song.album &&
+        this.setMissingAlbum(song, albums.get(song.videoId), byName)
+      )
         updated++;
-      }
     }
     return updated;
+  }
+  private setMissingAlbum(
+    song: Song,
+    value: string | undefined,
+    byName?: Map<string, StoredTag>,
+  ) {
+    const album = albumName(value);
+    if (!album) return false;
+    song.album = album;
+    this.addAutomaticTags(song.id, 'album', [album], byName);
+    return true;
   }
   private adjacency() {
     const result = new Map<number, number[]>();
@@ -363,17 +397,33 @@ export class LibraryStore {
     this.data[kind]++;
     return value;
   }
-  private ensureTag(name: string, artist = false) {
-    const existing = this.data.tags.find(
-      (tag) => tag.name.toLowerCase() === name.toLowerCase(),
-    );
-    if (existing) {
-      existing.artist ||= artist;
-      return existing.id;
+  private ensureTag(name: string, byName?: Map<string, StoredTag>): StoredTag {
+    const key = name.toLowerCase();
+    const existing = byName
+      ? byName.get(key)
+      : this.data.tags.find((tag) => tag.name.toLowerCase() === key);
+    if (existing) return existing;
+    const tag = {
+      id: this.takeID('nextTagId'),
+      name,
+      pinned: false,
+      artist: false,
+    };
+    this.data.tags.push(tag);
+    byName?.set(key, tag);
+    return tag;
+  }
+  private addAutomaticTags(
+    songId: number,
+    origin: AutomaticTag,
+    names: string[],
+    byName?: Map<string, StoredTag>,
+  ) {
+    for (const name of names) {
+      const tag = this.ensureTag(name, byName);
+      tag[origin] = true;
+      this.data.assignments.push({ songId, tagId: tag.id, origin });
     }
-    const id = this.takeID('nextTagId');
-    this.data.tags.push({ id, name, pinned: false, artist });
-    return id;
   }
   createTag(body: unknown) {
     const name = text(object(body).name, 'Tag name');
@@ -383,7 +433,7 @@ export class LibraryStore {
       )
     )
       throw new AppError(409, 'A tag with that name already exists.');
-    return this.ensureTag(name);
+    return this.ensureTag(name).id;
   }
   updateTag(tagId: number, body: unknown) {
     const tag = this.tag(tagId),
@@ -391,7 +441,9 @@ export class LibraryStore {
     if (input.name === undefined && input.pinned === undefined)
       throw new AppError(400, 'Provide a name or pin state.');
     const name =
-      input.name === undefined ? tag.name : text(input.name, 'Tag name');
+      input.name === undefined
+        ? tag.name
+        : text(input.name, 'Tag name', tag.album ? 500 : 200);
     if (
       this.data.tags.some(
         (other) =>
@@ -407,7 +459,7 @@ export class LibraryStore {
   deleteTag(tagId: number) {
     this.tag(tagId);
     this.deleteTags(new Set([tagId]));
-    this.pruneEmptyArtistTags();
+    this.pruneEmptyAutomaticTags();
   }
   private deleteTags(ids: Set<number>) {
     this.data.tags = this.data.tags.filter((tag) => !ids.has(tag.id));
@@ -418,11 +470,11 @@ export class LibraryStore {
       (edge) => !ids.has(edge.parentId) && !ids.has(edge.childId),
     );
   }
-  private pruneEmptyArtistTags() {
-    const artists = this.data.tags.filter((tag) => tag.artist);
-    if (!artists.length) return;
+  private pruneEmptyAutomaticTags() {
+    const tags = this.data.tags.filter((tag) => tag.artist || tag.album);
+    if (!tags.length) return;
     const attached = this.members(false);
-    const empty = artists.filter((tag) => !attached.get(tag.id)!.size);
+    const empty = tags.filter((tag) => !attached.get(tag.id)!.size);
     if (empty.length) this.deleteTags(new Set(empty.map((tag) => tag.id)));
   }
   saveSong(body: unknown, songId?: number) {
@@ -453,20 +505,23 @@ export class LibraryStore {
       ...(album !== undefined && { album }),
       ...(addedAt !== undefined && { addedAt }),
     });
-    if (
-      !previous ||
-      JSON.stringify(previous.artists) !== JSON.stringify(artists)
-    ) {
+    const artistsChanged =
+      JSON.stringify(previous?.artists) !== JSON.stringify(artists);
+    const albumChanged =
+      previous?.album?.toLowerCase() !== album?.toLowerCase();
+    if (artistsChanged || albumChanged) {
       this.data.assignments = this.data.assignments.filter(
-        (row) => row.songId !== result || row.origin !== 'artist',
+        (row) =>
+          row.songId !== result ||
+          !(
+            (artistsChanged && row.origin === 'artist') ||
+            (albumChanged && row.origin === 'album')
+          ),
       );
-      for (const artist of artists)
-        this.data.assignments.push({
-          songId: result,
-          tagId: this.ensureTag(artist, true),
-          origin: 'artist',
-        });
-      if (previous) this.pruneEmptyArtistTags();
+      if (artistsChanged) this.addAutomaticTags(result, 'artist', artists);
+      if (albumChanged && album)
+        this.addAutomaticTags(result, 'album', [album]);
+      if (previous) this.pruneEmptyAutomaticTags();
     }
     return result;
   }
@@ -479,7 +534,7 @@ export class LibraryStore {
     this.data.assignments = this.data.assignments.filter(
       (row) => !songIds.has(row.songId),
     );
-    this.pruneEmptyArtistTags();
+    this.pruneEmptyAutomaticTags();
   }
   editSongs(value: unknown) {
     const input = object(value);
@@ -504,7 +559,8 @@ export class LibraryStore {
       (row) =>
         !songIds.has(row.songId) ||
         row.tagId !== tagId ||
-        row.origin === 'artist',
+        row.origin === 'artist' ||
+        row.origin === 'album',
     );
     for (const songId of songIds)
       this.data.assignments.push({
@@ -512,7 +568,7 @@ export class LibraryStore {
         tagId,
         origin: input.action === 'add-tag' ? 'manual' : 'excluded',
       });
-    if (input.action === 'remove-tag') this.pruneEmptyArtistTags();
+    if (input.action === 'remove-tag') this.pruneEmptyAutomaticTags();
   }
   assign(songId: number, tagId: number, add: boolean) {
     this.song(songId);
@@ -524,7 +580,7 @@ export class LibraryStore {
         (row.origin !== 'manual' && !(add && row.origin === 'excluded')),
     );
     if (add) this.data.assignments.push({ songId, tagId, origin: 'manual' });
-    else this.pruneEmptyArtistTags();
+    else this.pruneEmptyAutomaticTags();
   }
   relate(parentId: number, childId: number, add: boolean) {
     this.tag(parentId);
@@ -549,7 +605,7 @@ export class LibraryStore {
     this.data.edges = this.data.edges.filter(
       (edge) => edge.parentId !== parentId || edge.childId !== childId,
     );
-    this.pruneEmptyArtistTags();
+    this.pruneEmptyAutomaticTags();
   }
   private addRelationship(parentId: number, childId: number) {
     if (
@@ -566,15 +622,17 @@ export class LibraryStore {
   importPlaylist(playlist: CatalogPlaylist, tagName?: string) {
     if (!playlist.tracks.length)
       throw new AppError(422, 'This playlist has no importable songs.');
-    const tagId = this.ensureTag(text(tagName ?? playlist.title, 'Tag name'));
+    const tagId = this.ensureTag(
+      text(tagName ?? playlist.title, 'Tag name'),
+    ).id;
     let imported = 0,
       existing = 0;
     for (const track of playlist.tracks) {
       const previous = this.data.songs.find(
         (song) => song.videoId === track.videoId,
       );
-      if (previous && !previous.album && track.album)
-        previous.album = albumName(track.album);
+      if (previous && !previous.album)
+        this.setMissingAlbum(previous, track.album);
       const songId =
         previous?.id ??
         this.saveSong({
@@ -608,9 +666,11 @@ export class LibraryStore {
       const previous = this.data.tags.find(
         (other) => other.name.toLowerCase() === tag.name.toLowerCase(),
       );
-      const id = this.ensureTag(tag.name, tag.artist);
-      tags.set(tag.id, id);
-      if (!previous) this.tag(id).pinned = tag.pinned;
+      const target = previous ?? this.ensureTag(tag.name);
+      target.artist ||= tag.artist;
+      if (tag.album) target.album = true;
+      tags.set(tag.id, target.id);
+      if (!previous) target.pinned = tag.pinned;
     }
     for (const row of incoming.assignments) {
       const songId = songs.get(row.songId)!,
@@ -628,7 +688,7 @@ export class LibraryStore {
     }
     for (const edge of incoming.edges)
       this.addRelationship(tags.get(edge.parentId)!, tags.get(edge.childId)!);
-    this.pruneEmptyArtistTags();
+    this.pruneEmptyAutomaticTags();
     return {
       imported: incoming.songs.length - existing.size,
       existing: existing.size,

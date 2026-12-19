@@ -62,7 +62,7 @@ export function SongSelection({
       onClear();
     });
   const explanation = t(
-    'Removal excludes these songs from the tag, including inherited and artist membership. Other songs and artist credits stay unchanged. Add the tag again to restore membership.',
+    'Removal excludes these songs from the tag, including inherited and automatic membership. Add the tag again to restore membership.',
   );
 
   return (
@@ -105,7 +105,7 @@ export function SongSelection({
                 {tag
                   ? t('Remove “{0}” from the selected songs?', tag.name)
                   : t(
-                      'Permanently delete the selected songs and their assignments from this library? Empty artist tags will also be removed.',
+                      'Permanently delete the selected songs and their assignments from this library? Empty artist and album tags will also be removed.',
                     )}
               </p>
               {tag && <p className="field-note">{explanation}</p>}

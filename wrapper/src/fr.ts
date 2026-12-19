@@ -49,10 +49,10 @@ export const french: Record<string, string> = {
   'Confirm removal': 'Confirmer la suppression',
   'Remove “{0}” from the selected songs?':
     'Retirer « {0} » des morceaux sélectionnés ?',
-  'Permanently delete the selected songs and their assignments from this library? Empty artist tags will also be removed.':
-    'Supprimer définitivement les morceaux sélectionnés et leurs associations de cette bibliothèque ? Les tags d’artistes vides seront également supprimés.',
-  'Removal excludes these songs from the tag, including inherited and artist membership. Other songs and artist credits stay unchanged. Add the tag again to restore membership.':
-    'Le retrait exclut ces morceaux du tag, y compris des appartenances héritées et des tags d’artiste. Les autres morceaux et les crédits des artistes sont conservés. Ajoutez à nouveau le tag pour rétablir l’appartenance.',
+  'Permanently delete the selected songs and their assignments from this library? Empty artist and album tags will also be removed.':
+    'Supprimer définitivement les morceaux sélectionnés et leurs associations de cette bibliothèque ? Les tags d’artistes et d’albums vides seront également supprimés.',
+  'Removal excludes these songs from the tag, including inherited and automatic membership. Add the tag again to restore membership.':
+    'Le retrait exclut ces morceaux du tag, y compris des appartenances héritées et automatiques. Ajoutez à nouveau le tag pour rétablir l’appartenance.',
   'Select between 1 and 50,000 songs.':
     'Sélectionnez entre 1 et 50 000 morceaux.',
   'Invalid bulk song action.': 'Action groupée invalide.',
@@ -166,6 +166,7 @@ export const french: Record<string, string> = {
     'Tous les morceaux trouvés sont déjà dans votre bibliothèque.',
   'All songs': 'Tous les morceaux',
   'Artist tag': 'Tag d’artiste',
+  'Album tag': 'Tag d’album',
   Artists: 'Artistes',
   'Automatic loudness normalization': 'Normalisation automatique du volume',
   Branch: 'Branche',
@@ -190,8 +191,8 @@ export const french: Record<string, string> = {
   'Delete “{0}” and all its relationships and assignments? Songs and other tags will remain. Its children will not be reconnected.':
     'Supprimer « {0} » et tous ses liens et attributions ? Les morceaux et les autres tags seront conservés. Ses enfants ne seront pas reliés à nouveau.',
   Dismiss: 'Fermer',
-  'Each artist gets a tag automatically. Artist credits stay separate from tag names.':
-    'Chaque artiste reçoit automatiquement un tag. Les crédits restent distincts des noms de tags.',
+  'Artists and albums get tags automatically.':
+    'Les artistes et les albums reçoivent automatiquement des tags.',
   'Edit tag': 'Modifier le tag',
   'Edit {0}': 'Modifier {0}',
   'Enter them manually': 'Saisir les informations',
@@ -264,8 +265,8 @@ export const french: Record<string, string> = {
   'Remove direct assignments here. Inherited membership follows the linked tag relationships.':
     'Retirez ici les attributions directes. L’héritage suit les liens entre les tags.',
   'Remove direct {0} tag': 'Retirer le tag direct {0}',
-  'Remove this song and its assignments from your library? Empty artist tags will also be removed.':
-    'Supprimer ce morceau et ses attributions de votre bibliothèque ? Les tags d’artistes vides seront également supprimés.',
+  'Remove this song and its assignments from your library? Empty artist and album tags will also be removed.':
+    'Supprimer ce morceau et ses attributions de votre bibliothèque ? Les tags d’artistes et d’albums vides seront également supprimés.',
   'Repeat: {0}': 'Répétition : {0}',
   Repository: 'Dépôt',
   'Retry song': 'Réessayer le morceau',
@@ -356,6 +357,7 @@ export const french: Record<string, string> = {
   'PINNED TAGS': 'TAGS ÉPINGLÉS',
   'CREATED TAGS': 'TAGS CRÉÉS',
   ARTISTS: 'ARTISTES',
+  ALBUMS: 'ALBUMS',
   Language: 'Langue',
   English: 'English',
   French: 'Français',

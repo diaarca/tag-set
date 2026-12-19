@@ -37,6 +37,47 @@ test('album and date survive edits and transfer while legacy song order stays in
   assert.equal(restored.song(third).addedAt, addedAt);
 });
 
+test('existing albums become tags and album assignments follow metadata changes', () => {
+  const original = new LibraryStore();
+  const first = original.saveSong(songInput(1));
+  const second = original.saveSong(songInput(2));
+  const legacy = { ...original.snapshot(), albumTagsInitialized: undefined };
+  legacy.songs[0].album = 'Discovery';
+  legacy.songs[1].album = 'discovery';
+
+  const store = new LibraryStore(legacy);
+  const album = store.tags().find((tag) => tag.album)!;
+  assert.equal(album.name, 'Discovery');
+  assert.equal(album.songCount, 2);
+
+  const parent = store.createTag({ name: 'Favorites' });
+  store.relate(parent, album.id, true);
+  store.updateTag(album.id, { name: 'Renamed album', pinned: true });
+  store.editSongs({ songIds: [first], action: 'remove-tag', tagId: album.id });
+  const imported = new LibraryStore();
+  imported.merge(store.exportLibrary());
+  assert.equal(imported.tags().find((tag) => tag.album)?.name, 'Renamed album');
+  const importedParent = imported
+    .tags()
+    .find((tag) => tag.name === 'Favorites')!;
+  assert.deepEqual(
+    imported.songs(importedParent.id).map((song) => song.id),
+    [second],
+  );
+
+  store.saveSong({ ...songInput(2), album: 'New album' }, second);
+  assert.equal(store.songs(parent).length, 0);
+  assert.equal(store.song(first).album, 'Discovery');
+  store.deleteTag(album.id);
+  assert.equal(
+    new LibraryStore(store.exportLibrary()).tags().filter((tag) => tag.album)
+      .length,
+    1,
+  );
+  store.deleteSong(second);
+  assert.ok(!store.tags().some((tag) => tag.album));
+});
+
 test('bulk tag removal excludes inherited and artist membership without changing other songs or credits', () => {
   const store = new LibraryStore();
   const first = store.saveSong(songInput(1));
