@@ -146,7 +146,11 @@ private final class WrapperController: UIViewController, WKNavigationDelegate,
     do {
       guard let folder = Bundle.main.url(forResource: "bundle", withExtension: nil)
       else { throw failure("Build the wrapper web interface before opening this app.") }
-      audio = try NativeAudioPlayer { [weak self] message in
+      let historyFile = Result {
+        try defaultLibraryURL().deletingLastPathComponent()
+          .appendingPathComponent("listening-history.json")
+      }
+      audio = try NativeAudioPlayer(historyFile: historyFile) { [weak self] message in
         guard UIApplication.shared.applicationState != .background else { return }
         self?.publish(message)
       }
@@ -364,6 +368,7 @@ private final class WrapperController: UIViewController, WKNavigationDelegate,
     case "githubPull": return try await githubPull(payload)
     case "githubPush": return try await githubPush(payload)
     case "readPreferences": return UserDefaults.standard.string(forKey: "preferences")
+    case "readListeningHistory": return try audio?.readListeningHistory()
     case "writePreferences":
       let data = try libraryData(payload)
       guard data.count <= 65536, let value = String(data: data, encoding: .utf8) else {

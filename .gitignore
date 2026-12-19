@@ -31,6 +31,7 @@ cookies*.json
 *.db
 *.db-*
 library.json
+listening-history.json
 *-library*.json
 Cookies*
 Login Data*

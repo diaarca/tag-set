@@ -36,6 +36,11 @@ test('native queue commands reject malformed songs and commands without changing
   ])
     assert.throws(() => validateQueueAction(action));
   assert.equal(emptyQueue.songs.length, 0);
+  const album = validateQueueAction({
+    type: 'start',
+    songs: [{ ...songs[0], album: 'Album' }],
+  });
+  assert.equal(album.type === 'start' && album.songs[0].album, 'Album');
 });
 
 test('the native JavaScript runtime uses the same queue transitions as the interface', () => {

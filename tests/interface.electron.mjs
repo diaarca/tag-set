@@ -31,6 +31,7 @@ app.whenReady().then(async () => {
     });
     let exported,
       playback,
+      listeningHistory = null,
       preferences = null;
     let githubHasToken = false;
     let githubSha = 'a'.repeat(40);
@@ -115,6 +116,12 @@ app.whenReady().then(async () => {
         return { sha: githubSha };
       }
       if (operation === 'readPreferences') return preferences;
+      if (operation === 'readListeningHistory') return listeningHistory;
+      if (operation === 'writeListeningHistory') {
+        assert.equal(payload.previous, listeningHistory);
+        listeningHistory = payload.data;
+        return null;
+      }
       if (operation === 'writePreferences') {
         preferences = payload;
         return null;
@@ -880,6 +887,26 @@ app.whenReady().then(async () => {
     );
     await waitFor(
       "document.querySelector('.play-toggle')?.getAttribute('aria-label') === 'Pause'",
+    );
+    playback.position = 10;
+    report();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    playback.position = 10.25;
+    report();
+    await evaluate("document.querySelector('.settings-button').click()");
+    await waitFor("!!document.querySelector('.listening-recap summary')");
+    await evaluate(
+      "document.querySelector('.listening-recap summary').click()",
+    );
+    await evaluate(
+      "document.querySelector('.listening-recap form').requestSubmit()",
+    );
+    await waitFor(
+      "document.querySelector('.recap-ranking li')?.textContent.includes('Song 1')",
+    );
+    assert.ok(JSON.parse(listeningHistory).tracks[songs[0].videoId]);
+    await evaluate(
+      'document.querySelector(\'[aria-label="Close dialog"]\').click()',
     );
     await setSleepTimer(1);
     await setSleepTimer(30);

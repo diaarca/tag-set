@@ -91,6 +91,8 @@ Set a minimum song count to hide small artist tags from the sidebar. The default
 
 **Refresh from YouTube Music** reports unavailable songs and fills missing album names and tags when the catalog provides them. You can also edit album names in song details or fill them by reimporting a playlist.
 
+Open **Listening recap**, choose a date range, and select **Show recap** for listening time and your top songs, artists, and albums. History starts when you use a version with this feature and includes native iOS playback while locked. TagSet keeps it on the device across library changes and excludes it from library exports, GitHub sharing, and library reset.
+
 On desktop and iOS, **Library folder** selects where `library.json` is stored. Choose a local folder or one synced by iCloud Drive or another file provider. On iOS, use the Files picker. An empty folder receives a copy of your current library. An existing library requires **Replace current library** or **Cancel**. The previous file stays in its original folder. Switching stops playback and makes GitHub sharing use the selected library. **Use default folder** returns to device storage using the same confirmation flow.
 
 Choose the folder separately on each device. Wait for the provider to finish syncing, then use **Reload library** or reopen TagSet to read external changes. Avoid simultaneous edits: cloud-provider conflicts are not merged automatically. Settings and credentials stay private on each device.

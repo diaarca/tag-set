@@ -87,7 +87,9 @@ export function validateQueueAction(value: unknown): QueueAction {
         song.artists.length > 30 ||
         !song.artists.every(
           (name) => typeof name === 'string' && name.length <= 200,
-        )
+        ) ||
+        (song.album !== undefined &&
+          (typeof song.album !== 'string' || song.album.length > 500))
       )
         throw new Error('Invalid queue song.');
       ids.add(song.id);
@@ -96,6 +98,7 @@ export function validateQueueAction(value: unknown): QueueAction {
         videoId: song.videoId,
         title: song.title,
         artists: [...song.artists],
+        ...(song.album && { album: song.album }),
       };
     });
     return {

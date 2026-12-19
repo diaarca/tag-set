@@ -35,6 +35,8 @@ type Operation =
   | 'exportLibrary'
   | 'readPreferences'
   | 'writePreferences'
+  | 'readListeningHistory'
+  | 'writeListeningHistory'
   | 'hasGitHubToken'
   | 'saveGitHubToken'
   | 'removeGitHubToken'

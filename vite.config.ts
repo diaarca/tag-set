@@ -19,22 +19,24 @@ export default defineConfig({
             new URL('./wrapper/assets/icon.png', import.meta.url),
           ),
         });
-        this.emitFile({
-          type: 'asset',
-          fileName: 'queue.js',
-          source: transpileModule(
-            readFileSync(
-              new URL('./wrapper/src/queue.ts', import.meta.url),
-              'utf8',
-            ),
-            {
-              compilerOptions: {
-                module: ModuleKind.CommonJS,
-                target: ScriptTarget.ES2020,
+        for (const script of ['queue', 'listening-history']) {
+          this.emitFile({
+            type: 'asset',
+            fileName: `${script}.js`,
+            source: transpileModule(
+              readFileSync(
+                new URL(`./wrapper/src/${script}.ts`, import.meta.url),
+                'utf8',
+              ),
+              {
+                compilerOptions: {
+                  module: ModuleKind.CommonJS,
+                  target: ScriptTarget.ES2020,
+                },
               },
-            },
-          ).outputText,
-        });
+            ).outputText,
+          });
+        }
         for (const [fileName, path] of [
           ['index.html', './wrapper/public/index.html'],
           ['LICENSE.txt', './LICENSE'],

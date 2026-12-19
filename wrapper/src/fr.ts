@@ -1,4 +1,20 @@
 export const french: Record<string, string> = {
+  'Listening recap': 'Bilan d’écoute',
+  'Based on listening history recorded on this device.':
+    'Basé sur l’historique d’écoute enregistré sur cet appareil.',
+  From: 'Du',
+  To: 'Au',
+  'Show recap': 'Afficher le bilan',
+  'Listening history could not be read or saved.':
+    'Impossible de lire ou d’enregistrer l’historique d’écoute.',
+  'No listening recorded for these dates.':
+    'Aucune écoute enregistrée pour ces dates.',
+  'Time listened': 'Temps d’écoute',
+  'Songs played': 'Morceaux écoutés',
+  'Artists heard': 'Artistes écoutés',
+  'Top songs': 'Morceaux les plus écoutés',
+  'Top artists': 'Artistes les plus écoutés',
+  'Top albums': 'Albums les plus écoutés',
   'YouTube Music library check':
     'Vérification de la bibliothèque YouTube Music',
   'Check every saved song for availability and fill in missing album names. Results use the public YouTube Music catalog. Playback access can vary by account and region.':
