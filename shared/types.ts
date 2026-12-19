@@ -3,6 +3,7 @@ export interface Tag {
   name: string;
   pinned: boolean;
   artist: boolean;
+  album?: boolean;
   songCount: number;
 }
 export interface Song {
@@ -26,6 +27,7 @@ export interface SongMembership {
   tagId: number;
   manual: boolean;
   artist: boolean;
+  album?: boolean;
   inheritedVia: number[];
 }
 export interface SongDetails extends Song {

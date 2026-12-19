@@ -363,9 +363,7 @@ export function SongEditor({
             />
           </label>
           <p className="field-note">
-            {t(
-              'Each artist gets a tag automatically. Artist credits stay separate from tag names.',
-            )}
+            {t('Artists and albums get tags automatically.')}
           </p>
           <label>
             {t('Album ')}
@@ -420,6 +418,7 @@ export function SongEditor({
                   </button>
                   <div className="membership-sources">
                     {member.artist && <span>{t('Artist tag')}</span>}
+                    {member.album && <span>{t('Album tag')}</span>}
                     {member.manual && <span>{t('Added directly')}</span>}
                     {member.inheritedVia.map((child) => (
                       <span key={child}>
@@ -469,7 +468,7 @@ export function SongEditor({
           <DeleteButton
             label={t('Delete song')}
             explanation={t(
-              'Remove this song and its assignments from your library? Empty artist tags will also be removed.',
+              'Remove this song and its assignments from your library? Empty artist and album tags will also be removed.',
             )}
             busy={busy}
             onDelete={() =>
@@ -600,7 +599,7 @@ export function TagEditor({
             {t('Tag name')}
             <input
               required
-              maxLength={200}
+              maxLength={tag?.album ? 500 : 200}
               placeholder={t('A genre, an artist, a feeling…')}
               value={name}
               onChange={(event) => {

@@ -117,6 +117,19 @@ test('refresh checks every song, reports explicit unavailability, and only fills
   );
   const expected = original.snapshot();
   expected.songs[0].album = 'Catalog album';
+  const albumTagId = expected.nextTagId++;
+  expected.tags.push({
+    id: albumTagId,
+    name: 'Catalog album',
+    pinned: false,
+    artist: false,
+    album: true,
+  });
+  expected.assignments.push({
+    songId: 1,
+    tagId: albumTagId,
+    origin: 'album',
+  });
   assert.deepEqual(JSON.parse(disk.value!), expected);
   assert.equal(disk.writes, 1);
 });
@@ -519,10 +532,21 @@ test('catalog imports preserve artist credits and reject failures without saving
   assert.deepEqual(store.song(1).artists, track.artists);
   assert.equal(store.song(1).album, track.album);
   assert.deepEqual(
-    store.tags().map((tag) => tag.name),
+    store
+      .tags()
+      .filter((tag) => tag.artist)
+      .map((tag) => tag.name),
     track.artists,
   );
-  assert.ok(store.details(1).memberships.every((member) => member.artist));
+  const albumTag = store.tags().find((tag) => tag.album)!;
+  assert.equal(albumTag.name, track.album);
+  assert.ok(
+    store
+      .details(1)
+      .memberships.some(
+        (member) => member.tagId === albumTag.id && member.album,
+      ),
+  );
   const count = lookups.length;
   assert.deepEqual(
     await client.request('/songs/import', 'POST', {

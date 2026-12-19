@@ -130,6 +130,7 @@ export function App() {
   const filteredTags = library.tags.filter(
     (tag) =>
       (tag.pinned ||
+        tag.album ||
         !tag.artist ||
         tag.songCount >= preferences.minimumArtistSongs) &&
       tag.name.toLowerCase().includes(tagSearch.toLowerCase()),
@@ -138,11 +139,19 @@ export function App() {
     { label: 'PINNED TAGS', tags: filteredTags.filter((tag) => tag.pinned) },
     {
       label: 'CREATED TAGS',
-      tags: filteredTags.filter((tag) => !tag.pinned && !tag.artist),
+      tags: filteredTags.filter(
+        (tag) => !tag.pinned && !tag.artist && !tag.album,
+      ),
     },
     {
       label: 'ARTISTS',
-      tags: filteredTags.filter((tag) => !tag.pinned && tag.artist),
+      tags: filteredTags.filter(
+        (tag) => !tag.pinned && tag.artist && !tag.album,
+      ),
+    },
+    {
+      label: 'ALBUMS',
+      tags: filteredTags.filter((tag) => !tag.pinned && tag.album),
     },
   ];
   const orderedSongs = useMemo(

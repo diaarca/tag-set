@@ -441,6 +441,9 @@ app.whenReady().then(async () => {
     await evaluate(
       'document.querySelector(\'[aria-label="Close dialog"]\').click()',
     );
+    await waitFor(
+      "Array.from(document.querySelectorAll('.tag-navigation .nav-name')).some(item => item.textContent === 'Catalog album')",
+    );
     await evaluate("document.querySelector('.new-tag').click()");
     await waitFor("!!document.querySelector('dialog[open] input')");
     await evaluate(`const input = document.querySelector('dialog input');
@@ -576,11 +579,13 @@ app.whenReady().then(async () => {
       'Atmosphere',
       'Focus',
       'Artist',
+      'Catalog album',
     ]);
     assert.deepEqual(await evaluate(groupTitles), [
       'PINNED TAGS',
       'CREATED TAGS',
       'ARTISTS',
+      'ALBUMS',
     ]);
     await typeInto('Find a tag', 'ART');
     await waitFor(
@@ -590,7 +595,7 @@ app.whenReady().then(async () => {
     assert.deepEqual(await evaluate(tagNames), ['Artist']);
     await typeInto('Find a tag', '');
     await waitFor(
-      "document.querySelectorAll('.tag-navigation button').length === 4",
+      "document.querySelectorAll('.tag-navigation button').length === 5",
     );
     await evaluate(
       "Array.from(document.querySelectorAll('.tag-navigation .nav-name')).find(item => item.textContent === 'Artist').closest('button').click()",
@@ -609,10 +614,12 @@ app.whenReady().then(async () => {
       'Mood',
       'Atmosphere',
       'Focus',
+      'Catalog album',
     ]);
     assert.deepEqual(await evaluate(groupTitles), [
       'PINNED TAGS',
       'CREATED TAGS',
+      'ALBUMS',
     ]);
     await evaluate(
       "document.querySelector('.collection-actions button[aria-pressed]').click()",
@@ -625,6 +632,7 @@ app.whenReady().then(async () => {
       'Atmosphere',
       'Focus',
       'Artist',
+      'Catalog album',
     ]);
     await evaluate("document.querySelector('.all-songs').click()");
     await waitFor(
@@ -818,14 +826,24 @@ app.whenReady().then(async () => {
       "document.querySelector('.collection-actions button[aria-pressed]').click()",
     );
     await waitFor(
-      "document.querySelectorAll('.tag-navigation .nav-name').length === 3",
+      "document.querySelectorAll('.tag-navigation .nav-name').length === 4",
     );
-    assert.deepEqual(await evaluate(tagNames), ['Mood', 'Atmosphere', 'Focus']);
+    assert.deepEqual(await evaluate(tagNames), [
+      'Mood',
+      'Atmosphere',
+      'Focus',
+      'Catalog album',
+    ]);
     await window.loadFile(resolve('wrapper/bundle/index.html'));
     await waitFor(
-      "document.querySelectorAll('.song-row').length === 3 && document.querySelectorAll('.tag-navigation .nav-name').length === 3",
+      "document.querySelectorAll('.song-row').length === 3 && document.querySelectorAll('.tag-navigation .nav-name').length === 4",
     );
-    assert.deepEqual(await evaluate(tagNames), ['Mood', 'Atmosphere', 'Focus']);
+    assert.deepEqual(await evaluate(tagNames), [
+      'Mood',
+      'Atmosphere',
+      'Focus',
+      'Catalog album',
+    ]);
     await evaluate("document.querySelector('.settings-button').click()");
     await waitFor(
       '!!document.querySelector(\'[aria-label="Minimum songs for unpinned artist tags"]:not(:disabled)\')',
@@ -835,7 +853,7 @@ app.whenReady().then(async () => {
       "document.querySelector('[name=minimumArtistSongs]').form.requestSubmit()",
     );
     await waitFor(
-      "document.querySelectorAll('.tag-navigation .nav-name').length === 4",
+      "document.querySelectorAll('.tag-navigation .nav-name').length === 5",
     );
     await evaluate(
       'document.querySelector(\'[aria-label="Close dialog"]\').click()',
