@@ -4,6 +4,7 @@ import { usePreferences, useTranslation } from './Preferences';
 import { GitHubSharing } from './GitHubSharing';
 import { LibraryLocation } from './LibraryLocation';
 import { LibraryRefresh } from './LibraryRefresh';
+import { ListeningRecap } from './ListeningRecap';
 import { isAndroid, nativeAudio } from './host';
 
 export function Settings({
@@ -120,6 +121,7 @@ export function Settings({
         </form>
       </section>
       <LibraryRefresh onUpdated={onImported} />
+      <ListeningRecap />
       {!isAndroid && (
         <>
           <LibraryLocation onChanged={onLibraryChanged} />

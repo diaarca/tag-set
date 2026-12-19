@@ -11,6 +11,7 @@ final class NativeAudioPlayer: NSObject {
   private let validator: JSValue
   private var state: JSValue
   private var queue: [String: Any]
+  private let history: Result<NativeListeningHistory, Error>
   private let player = AVPlayer()
   private let publish: ([String: Any]) -> Void
   private var loadTask: Task<Void, Never>?
@@ -32,7 +33,7 @@ final class NativeAudioPlayer: NSObject {
   private var sleepExpired = false
   private var remoteTargets: [(MPRemoteCommand, Any)] = []
 
-  init(publish: @escaping ([String: Any]) -> Void) throws {
+  init(historyFile: Result<URL, Error>, publish: @escaping ([String: Any]) -> Void) throws {
     // Run the shared queue reducer even while iOS suspends the web interface.
     guard
       let url = Bundle.main.url(forResource: "queue", withExtension: "js", subdirectory: "bundle"),
@@ -52,6 +53,9 @@ final class NativeAudioPlayer: NSObject {
     self.validator = validator
     self.state = state
     self.queue = queue
+    self.history = historyFile.flatMap { file in
+      Result { try NativeListeningHistory.shared(context: context, file: file) }
+    }
     self.publish = publish
     super.init()
     player.audiovisualBackgroundPlaybackPolicy = .continuesIfPossible
@@ -144,6 +148,7 @@ final class NativeAudioPlayer: NSObject {
     guard seconds.isFinite, seconds >= 0, seconds <= 604800, player.currentItem != nil else {
       return
     }
+    stopListeningSample()
     let duration = player.currentItem?.duration.seconds ?? 0
     let target = duration.isFinite && duration > 0 ? min(seconds, duration) : seconds
     ended = false
@@ -233,6 +238,7 @@ final class NativeAudioPlayer: NSObject {
   }
 
   private func loadCurrent() {
+    stopListeningSample()
     loadTask?.cancel()
     prefetchTask?.cancel()
     artworkTask?.cancel()
@@ -401,9 +407,17 @@ final class NativeAudioPlayer: NSObject {
     if expireSleepTimer() { return }
     let position = player.currentTime().seconds
     let duration = player.currentItem?.duration.seconds ?? 0
-    let id = song?["videoId"] as? String
-    let title = song?["title"] as? String ?? ""
-    let artists = song?["artists"] as? [String] ?? []
+    let current = song
+    let id = current?["videoId"] as? String
+    let title = current?["title"] as? String ?? ""
+    let artists = current?["artists"] as? [String] ?? []
+    if case .success(let history) = history {
+      if let current, player.timeControlStatus == .playing, !loading {
+        history.observe(song: current, token: generation.uuidString, position: position)
+      } else {
+        history.stop()
+      }
+    }
     if id != nil {
       var info: [String: Any] = [
         MPMediaItemPropertyTitle: title,
@@ -428,6 +442,14 @@ final class NativeAudioPlayer: NSObject {
       "loading": loading || (playing && player.currentItem?.status != .readyToPlay),
       "position": position.isFinite ? position : 0, "duration": duration.isFinite ? duration : 0,
     ])
+  }
+
+  func readListeningHistory() throws -> String {
+    try history.get().read()
+  }
+
+  private func stopListeningSample() {
+    if case .success(let history) = history { history.stop() }
   }
 
   private func loadArtwork(id: String, generation: UUID) async {

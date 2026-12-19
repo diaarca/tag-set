@@ -1020,6 +1020,66 @@ textarea {
   font-size: 12px;
   color: var(--accent);
 }
+.listening-recap summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.listening-recap .field-note {
+  margin: 10px 0 16px;
+}
+.recap-dates,
+.recap-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.recap-dates label,
+.recap-totals div {
+  flex: 1 1 125px;
+  min-width: 0;
+}
+.recap-dates input {
+  color-scheme: dark;
+}
+.recap-totals {
+  margin-top: 20px;
+}
+.recap-totals div {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 12px;
+}
+.recap-totals strong,
+.recap-totals span,
+.recap-track span {
+  display: block;
+}
+.recap-totals strong {
+  color: var(--accent);
+  font-size: 19px;
+}
+.recap-totals span,
+.recap-track span {
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 4px;
+}
+.recap-ranking {
+  margin-top: 20px;
+}
+.recap-ranking ol {
+  margin: 0;
+  padding-left: 24px;
+}
+.recap-ranking li {
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+.recap-track {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 12px;
+}
 .import-modes {
   display: flex;
   flex-wrap: wrap;

@@ -186,9 +186,14 @@ public final class TagSetActivity extends Activity {
         switch (message.getString("operation")) {
             case "readLibrary":
                 return read(new AtomicFile(new File(getFilesDir(), "library.json")));
-            case "writeLibrary": {
+            case "readListeningHistory":
+                return read(new AtomicFile(new File(getFilesDir(), "listening-history.json")));
+            case "writeLibrary":
+            case "writeListeningHistory": {
                 JSONObject payload = message.getJSONObject("payload");
-                AtomicFile file = new AtomicFile(new File(getFilesDir(), "library.json"));
+                String filename = message.getString("operation").equals("writeLibrary")
+                    ? "library.json" : "listening-history.json";
+                AtomicFile file = new AtomicFile(new File(getFilesDir(), filename));
                 String previous = payload.isNull("previous") ? null : payload.getString("previous");
                 if (!Objects.equals(read(file), previous))
                     throw new IOException("The library changed. Reload it before editing again.");

@@ -26,6 +26,7 @@ import '../protocol.js';
 import { SleepTimer } from './SleepTimer';
 import { CoverImage, songThumbnailURL } from './CoverImage';
 import { usePreferences, useTranslation } from './Preferences';
+import { sampleListening, stopListeningSample } from './listening.js';
 
 export interface PlayerHandle {
   start(songs: Song[], options?: { shuffle: boolean }): void;
@@ -154,6 +155,7 @@ export const Player = forwardRef<
       subscribe((message) => {
         if (message.type === 'sleep-timer') {
           if (!nativeAudio && message.expired) {
+            stopListeningSample();
             if (active.current) active.current.expectedPlaying = false;
             setLoading(false);
             setPlayback((previous) => ({ ...previous, paused: true }));
@@ -169,6 +171,7 @@ export const Player = forwardRef<
           return;
         }
         if ('error' in message) {
+          stopListeningSample();
           setError(message.error);
           setLoading(false);
           return;
@@ -193,6 +196,7 @@ export const Player = forwardRef<
           navigate(message.action);
           return;
         }
+        sampleListening(current, message);
         setPlayback(message);
         if (
           message.endedVideoId === current.videoId &&
@@ -252,12 +256,14 @@ export const Player = forwardRef<
   useEffect(() => {
     if (nativeAudio) return;
     if (!videoId) {
+      stopListeningSample();
       if (active.current) send({ type: 'pause' });
       active.current = undefined;
       return;
     }
     const key = `${videoId}:${queue.revision}`;
     if (active.current?.key !== key) {
+      stopListeningSample();
       if (!queue.playing) {
         send({ type: 'pause' });
         return;
@@ -589,9 +595,10 @@ export const Player = forwardRef<
             max={duration || 1}
             value={Math.min(position, duration || 1)}
             disabled={!matching || !duration || playback.advertisement}
-            onChange={(event) =>
-              send({ type: 'seek', value: Number(event.target.value) })
-            }
+            onChange={(event) => {
+              stopListeningSample();
+              send({ type: 'seek', value: Number(event.target.value) });
+            }}
           />
           <div className="time-labels">
             <span>{time(position)}</span>
