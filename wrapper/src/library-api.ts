@@ -176,7 +176,11 @@ export class LibraryApi {
       if (song) return library.details(id(song[1]));
       if (url.pathname === '/catalog/search')
         return this.catalog.search(
-          text(url.searchParams.get('q'), 'Search query'),
+          url.searchParams.get('q') ?? {
+            title: url.searchParams.get('title') ?? '',
+            artist: url.searchParams.get('artist') ?? '',
+            album: url.searchParams.get('album') ?? '',
+          },
         );
       throw new AppError(404, 'Not found.');
     }

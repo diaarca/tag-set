@@ -146,9 +146,11 @@ app.whenReady().then(async () => {
           };
         assert.equal(payload.endpoint, 'search');
         const { query } = payload.body;
-        assert.ok(['Catalog', 'Saved only'].includes(query));
+        const byFields =
+          query === 'Catalog song-3 Catalog artist Catalog album';
+        assert.ok(byFields || ['Catalog', 'Saved only'].includes(query));
         return Array.from(
-          { length: query === 'Catalog' ? 16 : 2 },
+          { length: byFields ? 4 : query === 'Catalog' ? 16 : 2 },
           (_, index) => ({
             musicResponsiveListItemRenderer: {
               playlistItemData: {
@@ -163,6 +165,16 @@ app.whenReady().then(async () => {
                       browseEndpoint: { browseId: 'UCcatalog' },
                     },
                   },
+                  ...(byFields && index >= 2
+                    ? [
+                        {
+                          text: 'Catalog album',
+                          navigationEndpoint: {
+                            browseEndpoint: { browseId: 'MPRE_album' },
+                          },
+                        },
+                      ]
+                    : []),
                 ],
               ].map((runs) => ({
                 musicResponsiveListItemFlexColumnRenderer: { text: { runs } },
@@ -262,7 +274,10 @@ app.whenReady().then(async () => {
     };
     const typeInto = async (label, value) => {
       await evaluate(`(() => {
-        const input = document.querySelector('[aria-label="${label}"]');
+        const input = document.querySelector('[aria-label="${label}"]') ??
+          Array.from(document.querySelectorAll('dialog label')).find(
+            (element) => element.textContent.trim() === ${JSON.stringify(label)},
+          )?.control;
         input.focus();
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(value)});
         input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1403,6 +1418,30 @@ app.whenReady().then(async () => {
     assert.equal(
       await evaluate("document.querySelectorAll('.catalog-results li').length"),
       0,
+    );
+    await evaluate(
+      "Array.from(document.querySelectorAll('dialog button')).find(button => button.textContent === 'Search by fields').click()",
+    );
+    await waitFor(
+      "document.querySelectorAll('dialog input').length === 3 && document.querySelector('dialog button[type=submit]').disabled",
+    );
+    await typeInto('Song title', 'Catalog song-3');
+    await typeInto('Artist', 'Catalog artist');
+    await typeInto('Album', 'Catalog album');
+    await evaluate("document.querySelector('dialog form').requestSubmit()");
+    await waitFor(
+      "document.querySelectorAll('.catalog-results li').length === 1 && document.querySelector('.catalog-results li strong').textContent === 'Catalog song 3'",
+    );
+    assert.ok(
+      await evaluate(
+        "document.querySelector('.catalog-results li').textContent.includes('Catalog album')",
+      ),
+    );
+    await evaluate(
+      "Array.from(document.querySelectorAll('dialog button')).find(button => button.textContent === 'Quick search').click()",
+    );
+    await waitFor(
+      "document.querySelectorAll('dialog input').length === 1 && document.querySelector('dialog input').value === 'Saved only'",
     );
     window.webContents.debugger.detach();
     window.destroy();

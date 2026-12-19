@@ -42,6 +42,10 @@ const panelCredits = (row: Record<string, unknown>) => [
   ...runs(row.longBylineText),
   ...runs(row.shortBylineText),
 ];
+const searchText = (value: string) => {
+  const normalized = value.normalize('NFC').toLowerCase().trim();
+  return normalized.replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim() || normalized;
+};
 
 function catalogTracks(value: unknown, panel = false): CatalogSong[] {
   const tracks: CatalogSong[] = [];
@@ -96,13 +100,43 @@ function catalogTracks(value: unknown, panel = false): CatalogSong[] {
 
 export class MusicCatalog {
   constructor(private transport: Transport) {}
-  async search(query: string) {
-    return catalogTracks(
+  async search(
+    input: string | { title: string; artist: string; album: string },
+  ) {
+    const readField = (value: string) =>
+      value.trim() ? text(value, 'Search query') : '';
+    const fields =
+      typeof input === 'string'
+        ? undefined
+        : {
+            title: readField(input.title),
+            artist: readField(input.artist),
+            album: readField(input.album),
+          };
+    const query = fields
+      ? Object.values(fields).filter(Boolean).join(' ')
+      : text(input, 'Search query');
+    if (!query)
+      throw new AppError(400, 'Enter a song title, artist, or album.');
+    const tracks = catalogTracks(
       await this.transport('search', {
-        query: text(query, 'Search query'),
+        query,
         params: 'EgWKAQIIAWoMEA4QChADEAQQCRAF',
       }),
-    ).slice(0, 20);
+    );
+    if (!fields) return tracks.slice(0, 20);
+    const title = searchText(fields.title);
+    const artist = searchText(fields.artist);
+    const album = searchText(fields.album);
+    return tracks
+      .filter(
+        (track) =>
+          (!title || searchText(track.title).includes(title)) &&
+          (!artist ||
+            track.artists.some((name) => searchText(name).includes(artist))) &&
+          (!album || (track.album && searchText(track.album).includes(album))),
+      )
+      .slice(0, 20);
   }
   async lookup(videoId: string) {
     const page = await this.transport('next', { videoId, isAudioOnly: true });

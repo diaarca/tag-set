@@ -516,6 +516,14 @@ test('catalog imports preserve artist credits and reject failures without saving
   assert.deepEqual(await client.request('/catalog/search?q=collaboration'), [
     track,
   ]);
+  assert.deepEqual(await client.request('/catalog/search?album=together'), [
+    track,
+  ]);
+  assert.deepEqual(await client.request('/catalog/search?artist=together'), []);
+  await assert.rejects(
+    client.request('/catalog/search?album=%20'),
+    /Enter a song title, artist, or album/,
+  );
   for (mode of ['offline', 'mismatch', 'no-credits']) {
     await assert.rejects(
       client.request('/songs/import', 'POST', {

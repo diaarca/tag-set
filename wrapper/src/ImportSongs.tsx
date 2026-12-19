@@ -10,6 +10,12 @@ import { api } from './api';
 import { TrackCover } from './CoverImage';
 import { AppError } from '../../shared/errors.js';
 
+const searchFields = [
+  ['title', 'Song title'],
+  ['artist', 'Artist'],
+  ['album', 'Album'],
+] as const;
+
 export function ImportSongs({
   library,
   onAdded,
@@ -27,6 +33,8 @@ export function ImportSongs({
   const [mode, setMode] = useState<'search' | 'link' | 'playlist'>('search');
   const [tagName, setTagName] = useState('');
   const [query, setQuery] = useState('');
+  const [byFields, setByFields] = useState(false);
+  const [fields, setFields] = useState({ title: '', artist: '', album: '' });
   const [url, setUrl] = useState('');
   const [results, setResults] = useState<CatalogSong[]>([]);
   const [searched, setSearched] = useState(false);
@@ -36,6 +44,9 @@ export function ImportSongs({
   const availableResults = results.filter(
     (track) => !libraryVideoIds.has(track.videoId),
   );
+  const canSearch = byFields
+    ? Object.values(fields).some((value) => value.trim())
+    : !!query.trim();
 
   const run = async (action: () => Promise<void>, onDuplicate = onImported) => {
     setBusy(true);
@@ -56,12 +67,12 @@ export function ImportSongs({
   };
   const search = (event: FormEvent) => {
     event.preventDefault();
+    if (!canSearch || busy) return;
     void run(async () => {
       setResults([]);
       setSearched(false);
-      const tracks = await api<CatalogSong[]>(
-        `/catalog/search?q=${encodeURIComponent(query.trim())}`,
-      );
+      const parameters = new URLSearchParams(byFields ? fields : { q: query });
+      const tracks = await api<CatalogSong[]>(`/catalog/search?${parameters}`);
       setResults(tracks);
       setSearched(true);
     });
@@ -124,30 +135,55 @@ export function ImportSongs({
         <>
           <form onSubmit={search}>
             <fieldset disabled={busy}>
-              <label>
-                {t('Search YouTube Music')}
-                <input
-                  required
-                  maxLength={200}
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder={t('Song title, artist, or both…')}
-                />
-              </label>
-              <button
-                type="submit"
-                className="primary"
-                disabled={!query.trim()}
-              >
-                {busy ? t('Working…') : t('Search')}
-              </button>
+              {byFields ? (
+                searchFields.map(([name, label]) => (
+                  <label key={name}>
+                    {t(label)}
+                    <input
+                      maxLength={200}
+                      value={fields[name]}
+                      onChange={(event) =>
+                        setFields({ ...fields, [name]: event.target.value })
+                      }
+                    />
+                  </label>
+                ))
+              ) : (
+                <label>
+                  {t('Search YouTube Music')}
+                  <input
+                    required
+                    maxLength={200}
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder={t('Song title, artist, or both…')}
+                  />
+                </label>
+              )}
+              <div className="button-row">
+                <button type="submit" className="primary" disabled={!canSearch}>
+                  {busy ? t('Working…') : t('Search')}
+                </button>
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => {
+                    setByFields(!byFields);
+                    setResults([]);
+                    setSearched(false);
+                    setError('');
+                  }}
+                >
+                  {t(byFields ? 'Quick search' : 'Search by fields')}
+                </button>
+              </div>
             </fieldset>
           </form>
           {searched && availableResults.length === 0 && (
             <p className="notice" role="status">
               {results.length
                 ? t('All matching songs are already in your library.')
-                : t('No songs found. Try another title or artist.')}
+                : t('No songs found. Try a different search.')}
             </p>
           )}
           <ul
@@ -161,6 +197,7 @@ export function ImportSongs({
                   <div className="track-details">
                     <strong>{track.title}</strong>
                     <span>{track.artists.join(' · ')}</span>
+                    {track.album && <span>{track.album}</span>}
                   </div>
                 </div>
                 <button
