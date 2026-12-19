@@ -8,6 +8,8 @@ Songs automatically get artist tags and, when album metadata is available, album
 
 Use **Sort by** in All songs or any tag playlist to order songs by date added to the library, title, first credited artist, or album. **Play collection** uses that order when starting a queue. Older songs without a stored date follow their original library insertion order. Songs without an album appear last in either direction.
 
+In **Search music**, use the quick search or choose **Search by fields**. Fill any combination of song title, artist, and album. Results must match every field you fill.
+
 Use the song checkboxes to select songs, then **Edit tags** to add or remove a tag in bulk. The header checkbox selects all visible search results. Changing the search or collection clears selection. Delete/Backspace asks to remove the current tag from selected songs or permanently delete them from **All songs**. Removing a tag excludes those songs from automatic and inherited membership without editing their metadata. Another membership path can still include them in a parent tag. To restore a removed song, tag it directly or attach a child tag that includes it. Library exports and sharing preserve exclusions and album tags. Update all devices before opening or syncing a library containing album tags.
 
 On phones, a fixed bottom bar shows the song and playback controls. Tap its cover/title to open Now Playing. Use **Back to library** or swipe down from the top of the panel to return. Desktop and tablet layouts use a player panel.

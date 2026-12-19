@@ -233,8 +233,10 @@ export const french: Record<string, string> = {
   'No available tags match.': 'Aucun tag disponible ne correspond.',
   'No cover available': 'Aucune pochette disponible',
   'No matching tags.': 'Aucun tag correspondant.',
-  'No songs found. Try another title or artist.':
-    'Aucun morceau trouvé. Essayez un autre titre ou artiste.',
+  'No songs found. Try a different search.':
+    'Aucun morceau trouvé. Essayez une autre recherche.',
+  'Enter a song title, artist, or album.':
+    'Saisissez un titre de morceau, un artiste ou un album.',
   'Nothing here by that name.': 'Aucun résultat pour ce nom.',
   'Open YouTube Music': 'Ouvrir YouTube Music',
   'Opening your collection…': 'Chargement de votre collection…',
@@ -278,6 +280,8 @@ export const french: Record<string, string> = {
   'Saving…': 'Enregistrement…',
   Search: 'Rechercher',
   'Search YouTube Music': 'Rechercher sur YouTube Music',
+  'Search by fields': 'Rechercher par champs',
+  'Quick search': 'Recherche rapide',
   'Search YouTube Music, paste a song link, or import a playlist as a tag. Titles, artists, and their tags come along automatically.':
     'Recherchez sur YouTube Music, collez le lien d’un morceau ou importez une playlist comme tag. Les titres, artistes et leurs tags sont ajoutés automatiquement.',
   'Search music': 'Rechercher de la musique',
