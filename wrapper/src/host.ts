@@ -37,6 +37,7 @@ type Operation =
   | 'writePreferences'
   | 'readListeningHistory'
   | 'writeListeningHistory'
+  | 'mergeListeningHistory'
   | 'hasGitHubToken'
   | 'saveGitHubToken'
   | 'removeGitHubToken'

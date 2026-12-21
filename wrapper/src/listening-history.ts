@@ -1,10 +1,12 @@
 import type { Song } from '../../shared/types.js';
 
 type Track = Pick<Song, 'videoId' | 'title' | 'artists' | 'album'>;
+type Days = Record<string, Record<string, number>>;
 type HistoryData = {
   version: 1;
   tracks: Record<string, Track>;
-  days: Record<string, Record<string, number>>;
+  days: Days;
+  sources?: Record<string, Days>;
 };
 type Sample = { videoId: string; token: string; position: number; at: number };
 
@@ -49,22 +51,72 @@ function readHistory(raw: string | null): HistoryData {
     )
       throw invalid();
   }
-  const days = dictionary(data.days);
-  for (const [date, counts] of Object.entries(days)) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isDictionary(counts))
-      throw invalid();
-    for (const [id, time] of Object.entries(counts))
-      if (!tracks[id] || !Number.isSafeInteger(time) || time <= 0)
+  const readDays = (value: Days): Days => {
+    if (!isDictionary(value)) throw invalid();
+    const days = dictionary(value);
+    for (const [date, counts] of Object.entries(days)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !isDictionary(counts))
         throw invalid();
-    days[date] = dictionary(counts);
+      for (const [id, time] of Object.entries(counts))
+        if (!tracks[id] || !Number.isSafeInteger(time) || time <= 0)
+          throw invalid();
+      days[date] = dictionary(counts);
+    }
+    return days;
+  };
+  const days = readDays(data.days);
+  if (data.sources !== undefined) {
+    if (!isDictionary(data.sources)) throw invalid();
+    const sources = dictionary<Days>();
+    for (const [source, counts] of Object.entries(data.sources)) {
+      if (!/^[\w-]{1,100}$/.test(source)) throw invalid();
+      sources[source] = readDays(counts);
+    }
+    if (
+      JSON.stringify(sortedDays(sumSources(sources))) !==
+      JSON.stringify(sortedDays(days))
+    )
+      throw invalid();
+    return { version: 1, tracks, days, sources };
   }
-  return { version: 1, tracks, days };
+  const sources = dictionary({ legacy: days });
+  return { version: 1, tracks, days: sumSources(sources), sources };
+}
+
+function sortedDays(days: Days) {
+  return Object.fromEntries(
+    Object.entries(days)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([day, counts]) => [
+        day,
+        Object.fromEntries(
+          Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)),
+        ),
+      ]),
+  );
+}
+
+function sumSources(sources: Record<string, Days>): Days {
+  const days = dictionary<Record<string, number>>();
+  for (const source of Object.values(sources))
+    for (const [day, counts] of Object.entries(source)) {
+      const target = (days[day] ??= dictionary());
+      for (const [id, time] of Object.entries(counts)) {
+        target[id] = (target[id] ?? 0) + time;
+        if (!Number.isSafeInteger(target[id]))
+          throw new Error('Listening history is too large.');
+      }
+    }
+  return days;
 }
 
 export class ListeningHistory {
   private data: HistoryData;
   private previous?: Sample;
-  constructor(raw: string | null) {
+  constructor(
+    raw: string | null,
+    private source = `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+  ) {
     this.data = readHistory(raw);
   }
   stop() {
@@ -107,13 +159,36 @@ export class ListeningHistory {
     this.add(listeningDate(end), videoId, listened - beforeMidnight);
     return true;
   }
+  // Each recording source has monotonic counters, so shared snapshots merge once.
+  merge(raw: string | null) {
+    const incoming = readHistory(raw);
+    const sources = dictionary(this.data.sources);
+    for (const [source, days] of Object.entries(incoming.sources ?? {})) {
+      const target = (sources[source] = dictionary(sources[source]));
+      for (const [day, counts] of Object.entries(days)) {
+        const totals = (target[day] = dictionary(target[day]));
+        for (const [id, time] of Object.entries(counts))
+          totals[id] = Math.max(totals[id] ?? 0, time);
+      }
+    }
+    this.data = {
+      version: 1,
+      tracks: dictionary({ ...incoming.tracks, ...this.data.tracks }),
+      days: sumSources(sources),
+      sources,
+    };
+  }
   serialize() {
     return JSON.stringify(this.data);
   }
   private add(day: string, videoId: string, time: number) {
     if (!time) return;
-    const counts = (this.data.days[day] ??= dictionary());
+    const sources = (this.data.sources ??= dictionary());
+    const source = (sources[this.source] ??= dictionary());
+    const counts = (source[day] ??= dictionary());
     counts[videoId] = (counts[videoId] ?? 0) + time;
+    const totals = (this.data.days[day] ??= dictionary());
+    totals[videoId] = (totals[videoId] ?? 0) + time;
   }
 }
 

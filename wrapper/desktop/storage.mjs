@@ -79,6 +79,8 @@ export function createLibraryStorage(filename) {
 
 export function createLibraryLocationStorage(defaultFilename, configFilename) {
   let filename, storage, pending;
+  const historyAt = (file) =>
+    createLibraryStorage(resolve(dirname(file), 'listening-history.json'));
   let tail = Promise.resolve();
   const initialize = async () => {
     if (storage) return;
@@ -96,6 +98,13 @@ export function createLibraryLocationStorage(defaultFilename, configFilename) {
       selected = config.filename;
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
+    }
+    if (
+      selected !== defaultFilename &&
+      (await historyAt(selected).read()) === null
+    ) {
+      const legacy = await historyAt(defaultFilename).read();
+      if (legacy !== null) await historyAt(selected).write(legacy, null);
     }
     filename = selected;
     storage = createLibraryStorage(filename);
@@ -123,6 +132,12 @@ export function createLibraryLocationStorage(defaultFilename, configFilename) {
       run(async () => {
         await read();
         await storage.write(data, previous);
+      }),
+    readHistory: () => run(() => historyAt(filename).read()),
+    writeHistory: (data, previous) =>
+      run(async () => {
+        await read();
+        await historyAt(filename).write(data, previous);
       }),
     location: () => run(location),
     prepare: (folder) =>
@@ -165,6 +180,12 @@ export function createLibraryLocationStorage(defaultFilename, configFilename) {
             );
           await next.write(data, null);
           selected = data;
+        }
+        const nextHistory = historyAt(target.filename);
+        if ((await nextHistory.read()) === null) {
+          const currentHistory = await historyAt(filename).read();
+          if (currentHistory !== null)
+            await nextHistory.write(currentHistory, null);
         }
         await mkdir(dirname(configFilename), { recursive: true, mode: 0o700 });
         await atomicWrite(

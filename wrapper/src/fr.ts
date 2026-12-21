@@ -1,7 +1,7 @@
 export const french: Record<string, string> = {
   'Listening recap': 'Bilan d’écoute',
-  'Based on listening history recorded on this device.':
-    'Basé sur l’historique d’écoute enregistré sur cet appareil.',
+  'Based on listening history in the selected library folder.':
+    'Basé sur l’historique d’écoute du dossier de bibliothèque sélectionné.',
   From: 'Du',
   To: 'Au',
   'Show recap': 'Afficher le bilan',
@@ -120,8 +120,8 @@ export const french: Record<string, string> = {
   'The device returned an invalid library.':
     'L’appareil a renvoyé une bibliothèque invalide.',
   'Library folder': 'Dossier de la bibliothèque',
-  'Choose a local or cloud-synced folder. TagSet reads and writes library.json there; settings and credentials stay on this device. GitHub pull and push use the selected library.':
-    'Choisissez un dossier local ou synchronisé dans le cloud. TagSet y lit et écrit library.json ; les paramètres et identifiants restent sur cet appareil. Les opérations GitHub utilisent la bibliothèque sélectionnée.',
+  'Choose a local or cloud-synced folder. TagSet reads and writes library.json and listening-history.json there; settings and credentials stay on this device. GitHub pull and push include listening history.':
+    'Choisissez un dossier local ou synchronisé dans le cloud. TagSet y lit et écrit library.json et listening-history.json ; les paramètres et identifiants restent sur cet appareil. Les opérations GitHub incluent l’historique d’écoute.',
   'Choose library folder': 'Choisir le dossier de la bibliothèque',
   'Use default folder': 'Utiliser le dossier par défaut',
   'Reload library': 'Recharger la bibliothèque',
@@ -272,10 +272,10 @@ export const french: Record<string, string> = {
   'Public YouTube Music playlist URL':
     'URL d’une playlist YouTube Music publique',
   'Pull from GitHub': 'Récupérer depuis GitHub',
-  'Pull merges songs and tags into this device’s library and may restore deleted items. Push sends this device’s current library, including deletions.':
-    'La récupération fusionne les morceaux et les tags avec la bibliothèque de cet appareil et peut restaurer des éléments supprimés. L’envoi publie la bibliothèque actuelle de cet appareil, suppressions comprises.',
-  'Replace the GitHub library with this device’s library? Songs and tags found only on GitHub will be removed from the shared file.':
-    'Remplacer la bibliothèque GitHub par celle de cet appareil ? Les morceaux et tags présents uniquement sur GitHub seront retirés du fichier partagé.',
+  'Pull merges songs, tags, and listening history and may restore deleted items. Push sends the selected library and listening history, including library deletions.':
+    'La récupération fusionne les morceaux, les tags et l’historique d’écoute et peut restaurer des éléments supprimés. L’envoi publie la bibliothèque sélectionnée et l’historique d’écoute, suppressions de la bibliothèque comprises.',
+  'Replace the GitHub library and listening history with this device’s data? Data found only on GitHub will be removed from the shared file.':
+    'Remplacer la bibliothèque et l’historique d’écoute GitHub par les données de cet appareil ? Les données présentes uniquement sur GitHub seront retirées du fichier partagé.',
   'Replace GitHub library': 'Remplacer la bibliothèque GitHub',
   'Push to GitHub': 'Envoyer vers GitHub',
   'Reduce loud tracks using YouTube loudness metadata. Quiet tracks are not amplified; tracks without metadata keep their usual volume.':

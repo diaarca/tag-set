@@ -147,8 +147,12 @@ private final class WrapperController: UIViewController, WKNavigationDelegate,
       guard let folder = Bundle.main.url(forResource: "bundle", withExtension: nil)
       else { throw failure("Build the wrapper web interface before opening this app.") }
       let historyFile = Result {
-        try defaultLibraryURL().deletingLastPathComponent()
+        let selected = try libraryURL().deletingLastPathComponent()
           .appendingPathComponent("listening-history.json")
+        let legacy = try defaultLibraryURL().deletingLastPathComponent()
+          .appendingPathComponent("listening-history.json")
+        try NativeListeningHistory.migrate(from: legacy, to: selected)
+        return selected
       }
       audio = try NativeAudioPlayer(historyFile: historyFile) { [weak self] message in
         guard UIApplication.shared.applicationState != .background else { return }
@@ -318,6 +322,8 @@ private final class WrapperController: UIViewController, WKNavigationDelegate,
       }
       try await LibraryFiles.write(selected.url, data: bytes, previous: nil, requireExisting: false)
     }
+    try audio?.changeListeningFile(
+      selected.url.deletingLastPathComponent().appendingPathComponent("listening-history.json"))
     if let folder = selected.folder {
       UserDefaults.standard.set(folder.bookmark, forKey: "libraryFolderBookmark")
     } else {
@@ -369,6 +375,10 @@ private final class WrapperController: UIViewController, WKNavigationDelegate,
     case "githubPush": return try await githubPush(payload)
     case "readPreferences": return UserDefaults.standard.string(forKey: "preferences")
     case "readListeningHistory": return try audio?.readListeningHistory()
+    case "mergeListeningHistory":
+      guard let raw = payload as? String else { throw failure("Invalid listening history.") }
+      try audio?.mergeListeningHistory(raw)
+      return nil
     case "writePreferences":
       let data = try libraryData(payload)
       guard data.count <= 65536, let value = String(data: data, encoding: .utf8) else {

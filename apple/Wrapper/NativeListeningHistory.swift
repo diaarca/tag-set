@@ -4,8 +4,10 @@ import JavaScriptCore
 @MainActor
 final class NativeListeningHistory {
   private static var instance: NativeListeningHistory?
-  private let recorder: JSValue
-  private let file: URL
+  private var recorder: JSValue
+  private let context: JSContext
+  private var file: URL
+  private var saved: String?
   private var dirty = false
   private var lastWrite = Date()
 
@@ -16,26 +18,27 @@ final class NativeListeningHistory {
     return history
   }
 
+  static func migrate(from legacy: URL, to file: URL) throws {
+    if file != legacy, try readFile(file) == nil, let previous = try readFile(legacy) {
+      try writeFile(file, value: previous, previous: nil)
+    }
+  }
+
   private init(context: JSContext, file: URL) throws {
     self.file = file
-    let raw: Any
-    do {
-      let size = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-      guard size <= 8 * 1024 * 1024 else { throw Self.failure }
-      raw = try String(contentsOf: file, encoding: .utf8)
-    } catch let error as CocoaError
-      where [.fileNoSuchFile, .fileReadNoSuchFile].contains(error.code)
-    {
-      raw = NSNull()
-    }
-    guard let script = Bundle.main.url(
-      forResource: "listening-history", withExtension: "js", subdirectory: "bundle")
+    self.context = context
+    let raw = try Self.readFile(file)
+    saved = raw
+    guard
+      let script = Bundle.main.url(
+        forResource: "listening-history", withExtension: "js", subdirectory: "bundle")
     else { throw Self.failure }
     context.exception = nil
     context.evaluateScript(try String(contentsOf: script, encoding: .utf8))
     guard context.exception == nil,
       let type = context.objectForKeyedSubscript("exports")?.forProperty("ListeningHistory"),
-      let instance = type.construct(withArguments: [raw]), !instance.isUndefined,
+      let instance = type.construct(withArguments: [raw as Any? ?? NSNull(), UUID().uuidString]),
+      !instance.isUndefined,
       context.exception == nil
     else { throw Self.failure }
     recorder = instance
@@ -59,10 +62,86 @@ final class NativeListeningHistory {
   }
 
   func read() throws -> String {
+    let raw = try Self.readFile(file)
+    try merge(raw, persist: false)
+    saved = raw
     guard let result = recorder.invokeMethod("serialize", withArguments: [])?.toString()
     else { throw Self.failure }
     if dirty { try save(result) }
     return result
+  }
+
+  func merge(_ raw: String?, persist: Bool = true) throws {
+    context.exception = nil
+    recorder.invokeMethod("merge", withArguments: [raw as Any? ?? NSNull()])
+    guard context.exception == nil else { throw Self.failure }
+    if persist {
+      dirty = true
+      _ = try read()
+    }
+  }
+
+  func changeFile(_ next: URL) throws {
+    let current = try read()
+    let existing = try Self.readFile(next)
+    context.exception = nil
+    guard let type = context.objectForKeyedSubscript("exports")?.forProperty("ListeningHistory"),
+      let replacement = type.construct(withArguments: [existing ?? current, UUID().uuidString]),
+      !replacement.isUndefined, context.exception == nil
+    else { throw Self.failure }
+    if existing == nil { try Self.writeFile(next, value: current, previous: nil) }
+    recorder = replacement
+    file = next
+    saved = existing ?? current
+    dirty = false
+  }
+
+  private static func readFile(_ file: URL) throws -> String? {
+    var result: Result<String?, Error>?
+    var error: NSError?
+    NSFileCoordinator().coordinate(readingItemAt: file, options: [], error: &error) { url in
+      result = Result {
+        do {
+          let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+          guard size <= 8 * 1024 * 1024 else { throw Self.failure }
+          return try String(contentsOf: url, encoding: .utf8)
+        } catch let error as CocoaError
+          where [.fileNoSuchFile, .fileReadNoSuchFile].contains(error.code)
+        { return nil }
+      }
+    }
+    if let error {
+      if error.domain == NSCocoaErrorDomain
+        && [NSFileNoSuchFileError, NSFileReadNoSuchFileError].contains(error.code)
+      {
+        return nil
+      }
+      throw error
+    }
+    guard let result else { throw Self.failure }
+    return try result.get()
+  }
+
+  private static func writeFile(_ file: URL, value: String, previous: String?) throws {
+    let data = Data(value.utf8)
+    guard data.count <= 8 * 1024 * 1024 else { throw Self.failure }
+    var result: Result<Void, Error>?
+    var error: NSError?
+    NSFileCoordinator().coordinate(writingItemAt: file, options: .forReplacing, error: &error) {
+      url in
+      result = Result {
+        let current: String?
+        do { current = try String(contentsOf: url, encoding: .utf8) } catch let error as CocoaError
+          where [.fileNoSuchFile, .fileReadNoSuchFile].contains(error.code)
+        { current = nil }
+        guard current == previous else { throw Self.failure }
+        try data.write(
+          to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+      }
+    }
+    if let error { throw error }
+    guard let result else { throw Self.failure }
+    try result.get()
   }
 
   private func checkpoint() {
@@ -72,9 +151,8 @@ final class NativeListeningHistory {
   }
 
   private func save(_ value: String) throws {
-    let data = Data(value.utf8)
-    guard data.count <= 8 * 1024 * 1024 else { throw Self.failure }
-    try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    try Self.writeFile(file, value: value, previous: saved)
+    saved = value
     dirty = false
     lastWrite = Date()
   }
