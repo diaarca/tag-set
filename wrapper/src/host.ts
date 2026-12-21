@@ -18,7 +18,7 @@ export interface PlaybackMessage {
   artwork?: string | null;
   loading?: boolean;
 }
-export type HostMessage =
+type HostMessage =
   | { type: 'sleep-timer'; expiresAt: number | null; expired: boolean }
   | PlaybackMessage
   | { type: 'native-queue'; queue: QueueState }

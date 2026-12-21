@@ -1,5 +1,5 @@
 import { useTranslation } from './Preferences';
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import type {
   CatalogSong,
   Library,
@@ -40,7 +40,10 @@ export function ImportSongs({
   const [searched, setSearched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const libraryVideoIds = new Set(library.songs.map((song) => song.videoId));
+  const libraryVideoIds = useMemo(
+    () => new Set(library.songs.map((song) => song.videoId)),
+    [library.songs],
+  );
   const availableResults = results.filter(
     (track) => !libraryVideoIds.has(track.videoId),
   );

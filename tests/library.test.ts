@@ -8,6 +8,37 @@ const songInput = (index: number, artists = ['Daft Punk']) => ({
   artists,
 });
 
+test('repeated merges remap IDs and preserve local edits, pins, and assignments', () => {
+  const local = new LibraryStore();
+  local.createTag({ name: 'Local only' });
+  const song = local.saveSong({ ...songInput(1), title: 'Local title' });
+  const favorites = local.createTag({ name: 'Favorites' });
+  local.updateTag(favorites, { pinned: true });
+  local.editSongs({ songIds: [song], action: 'remove-tag', tagId: favorites });
+
+  const remote = new LibraryStore();
+  const remoteFavorites = remote.createTag({ name: 'FAVORITES' });
+  const first = remote.saveSong(songInput(1));
+  const second = remote.saveSong(songInput(2, ['Guest']));
+  remote.assign(first, remoteFavorites, true);
+  remote.assign(second, remoteFavorites, true);
+  const exported = remote.exportLibrary();
+  const original = structuredClone(exported);
+
+  assert.deepEqual(local.merge(exported), { imported: 1, existing: 1 });
+  const merged = local.snapshot();
+  assert.deepEqual(local.merge(exported), { imported: 0, existing: 2 });
+  assert.deepEqual(local.snapshot(), merged);
+  assert.deepEqual(exported, original);
+  assert.equal(local.song(song).title, 'Local title');
+  assert.equal(local.tags().find((tag) => tag.id === favorites)?.pinned, true);
+  assert.deepEqual(
+    local.songs(favorites).map((song) => song.videoId),
+    [String(2).padStart(11, '0')],
+  );
+  assert.equal(local.songs().length, 2);
+});
+
 test('album and date survive edits and transfer while legacy song order stays intact', () => {
   const store = new LibraryStore();
   const first = store.saveSong({ ...songInput(1), title: 'Zulu' });
