@@ -28,7 +28,7 @@ interface Assignment {
   tagId: number;
   origin: 'manual' | AutomaticTag | 'excluded';
 }
-export interface LibraryData {
+interface LibraryData {
   version: 1;
   albumTagsInitialized: true;
   nextSongId: number;
@@ -48,12 +48,13 @@ const empty = (): LibraryData => ({
   edges: [],
   assignments: [],
 });
+const compareNames = new Intl.Collator(undefined, {
+  sensitivity: 'base',
+}).compare;
 const order = (
   a: { id: number; title: string },
   b: { id: number; title: string },
-) =>
-  a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }) ||
-  a.id - b.id;
+) => compareNames(a.title, b.title) || a.id - b.id;
 
 function albumName(value: unknown) {
   if (value == null || (typeof value === 'string' && !value.trim()))
@@ -349,7 +350,7 @@ export class LibraryStore {
       .sort(
         (a, b) =>
           Number(b.pinned) - Number(a.pinned) ||
-          a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) ||
+          compareNames(a.name, b.name) ||
           a.id - b.id,
       );
   }
@@ -646,13 +647,22 @@ export class LibraryStore {
     return { tagId, imported, existing, skipped: playlist.skipped };
   }
   merge(value: unknown) {
-    const incoming = new LibraryStore(value).snapshot();
+    const incoming = new LibraryStore(value).data;
+    const songsByVideoId = new Map(
+      this.data.songs.map((song) => [song.videoId, song]),
+    );
+    const tagsByName = new Map(
+      this.data.tags.map((tag) => [tag.name.toLowerCase(), tag]),
+    );
+    const assignmentKey = (row: Assignment) =>
+      `${row.songId}:${row.tagId}:${row.origin}`;
+    const assignments = new Set(this.data.assignments.map(assignmentKey));
     const songs = new Map<number, number>(),
       tags = new Map<number, number>(),
       existing = new Set<number>();
     // Older exports have song IDs but no dates and can be ordered by title.
     for (const track of incoming.songs.sort((a, b) => a.id - b.id)) {
-      const previous = this.findByVideoId(track.videoId);
+      const previous = songsByVideoId.get(track.videoId);
       if (previous) {
         songs.set(track.id, previous.id);
         existing.add(previous.id);
@@ -663,10 +673,8 @@ export class LibraryStore {
       }
     }
     for (const tag of incoming.tags) {
-      const previous = this.data.tags.find(
-        (other) => other.name.toLowerCase() === tag.name.toLowerCase(),
-      );
-      const target = previous ?? this.ensureTag(tag.name);
+      const previous = tagsByName.get(tag.name.toLowerCase());
+      const target = previous ?? this.ensureTag(tag.name, tagsByName);
       target.artist ||= tag.artist;
       if (tag.album) target.album = true;
       tags.set(tag.id, target.id);
@@ -676,15 +684,12 @@ export class LibraryStore {
       const songId = songs.get(row.songId)!,
         tagId = tags.get(row.tagId)!;
       if (row.origin !== 'manual' && existing.has(songId)) continue;
-      if (
-        !this.data.assignments.some(
-          (other) =>
-            other.songId === songId &&
-            other.tagId === tagId &&
-            other.origin === row.origin,
-        )
-      )
-        this.data.assignments.push({ songId, tagId, origin: row.origin });
+      const assignment = { songId, tagId, origin: row.origin };
+      const key = assignmentKey(assignment);
+      if (!assignments.has(key)) {
+        this.data.assignments.push(assignment);
+        assignments.add(key);
+      }
     }
     for (const edge of incoming.edges)
       this.addRelationship(tags.get(edge.parentId)!, tags.get(edge.childId)!);

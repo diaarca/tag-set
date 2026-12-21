@@ -1,8 +1,16 @@
 import { useTranslation } from './Preferences';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
 import type { Library, SongDetails, Tag } from '../../shared/types.js';
 import { api } from './api';
 import { AppError } from '../../shared/errors.js';
+import { tagConnections } from './tag-connections';
 
 export function useAction() {
   const [busy, setBusy] = useState(false);
@@ -298,14 +306,19 @@ export function SongEditor({
       }
     });
   };
-  const name = (tagId: number) =>
-    library.tags.find((tag) => tag.id === tagId)?.name ?? 'Tag';
-  const available = library.tags.filter(
-    (tag) =>
-      !details?.memberships.some(
-        (member) => member.tagId === tag.id && member.manual,
-      ),
+  const tagsById = useMemo(
+    () => new Map(library.tags.map((tag) => [tag.id, tag])),
+    [library.tags],
   );
+  const name = (tagId: number) => tagsById.get(tagId)?.name ?? 'Tag';
+  const available = useMemo(() => {
+    const assigned = new Set(
+      details?.memberships
+        .filter((member) => member.manual)
+        .map((member) => member.tagId),
+    );
+    return library.tags.filter((tag) => !assigned.has(tag.id));
+  }, [library.tags, details]);
 
   if (loadError)
     return (
@@ -503,15 +516,9 @@ export function TagEditor({
   const [name, setName] = useState(tag?.name ?? '');
   const [saved, setSaved] = useState(false);
   const { busy, error, run } = useAction();
-  const parents = library.tags.filter((item) =>
-    library.edges.some(
-      (edge) => edge.parentId === item.id && edge.childId === tag?.id,
-    ),
-  );
-  const children = library.tags.filter((item) =>
-    library.edges.some(
-      (edge) => edge.childId === item.id && edge.parentId === tag?.id,
-    ),
+  const { parents, children } = useMemo(
+    () => tagConnections(library, tag?.id),
+    [library, tag?.id],
   );
   const relationshipList = (items: Tag[], parent: boolean) => (
     <ul className="relationship-list">
@@ -545,12 +552,11 @@ export function TagEditor({
     </ul>
   );
   const relationshipForm = (parent: boolean) => {
+    const assigned = new Set(
+      (parent ? parents : children).map((tag) => tag.id),
+    );
     const options = library.tags.filter(
-      (item) =>
-        item.id !== tag?.id &&
-        !(parent ? parents : children).some(
-          (existing) => existing.id === item.id,
-        ),
+      (item) => item.id !== tag?.id && !assigned.has(item.id),
     );
     return (
       <TagPicker

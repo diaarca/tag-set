@@ -379,8 +379,6 @@ export const french: Record<string, string> = {
   ARTISTS: 'ARTISTES',
   ALBUMS: 'ALBUMS',
   Language: 'Langue',
-  English: 'English',
-  French: 'Français',
   all: 'tous',
   one: 'un',
   off: 'désactivée',
