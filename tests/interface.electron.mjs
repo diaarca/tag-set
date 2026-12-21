@@ -774,6 +774,7 @@ app.whenReady().then(async () => {
       "document.querySelector('dialog [role=status]')?.textContent.includes('pushed')",
     );
     assert.equal(pushedLibrary.songs.length, 3);
+    assert.equal(pushedLibrary.listeningHistory.version, 1);
     assert.equal(saved, localBeforePush);
     assert.ok(!pushedLibrary.tags.some((tag) => tag.name === 'Deleted tag'));
     assert.equal(JSON.parse(preferences).githubRepository, 'example/library');
@@ -905,6 +906,29 @@ app.whenReady().then(async () => {
       "document.querySelector('.recap-ranking li')?.textContent.includes('Song 1')",
     );
     assert.ok(JSON.parse(listeningHistory).tracks[songs[0].videoId]);
+    const recorded = JSON.parse(listeningHistory);
+    const day = Object.keys(recorded.days)[0];
+    const timeBeforePull = recorded.days[day][songs[0].videoId];
+    githubRemoteData = JSON.stringify({
+      ...JSON.parse(saved),
+      listeningHistory: {
+        version: 1,
+        tracks: recorded.tracks,
+        days: { [day]: { [songs[0].videoId]: 1000 } },
+        sources: { remote: { [day]: { [songs[0].videoId]: 1000 } } },
+      },
+    });
+    await evaluate("document.querySelector('[aria-label=Pause]').click()");
+    for (let pull = 0; pull < 2; pull++) {
+      await clickGitHub('Pull from GitHub');
+      await waitFor(
+        "document.querySelector('.notice[role=status]')?.textContent.includes('pulled')",
+      );
+      assert.equal(
+        JSON.parse(listeningHistory).days[day][songs[0].videoId],
+        timeBeforePull + 1000,
+      );
+    }
     await evaluate(
       'document.querySelector(\'[aria-label="Close dialog"]\').click()',
     );

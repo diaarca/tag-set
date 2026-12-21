@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import { request } from './host';
+import { readListeningHistory, mergeListeningHistory } from './listening';
+import { ListeningHistory } from './listening-history';
 import { usePreferences, useTranslation } from './Preferences';
 
 export function GitHubSharing({ onImported }: { onImported(): void }) {
@@ -60,7 +62,13 @@ export function GitHubSharing({ onImported }: { onImported(): void }) {
     const result = (await request('githubPush', {
       ...config,
       sha: previous,
-      data: JSON.stringify(await api('/library/export')),
+      data: JSON.stringify({
+        ...(await api<Record<string, unknown>>('/library/export')),
+        listeningHistory: JSON.parse(
+          (await readListeningHistory()) ??
+            new ListeningHistory(null).serialize(),
+        ),
+      }),
     })) as { sha: string };
     setSha(result.sha);
     setNotice('Library pushed to GitHub.');
@@ -155,7 +163,7 @@ export function GitHubSharing({ onImported }: { onImported(): void }) {
       </form>
       <p className="field-note">
         {t(
-          'Pull merges songs and tags into this device’s library and may restore deleted items. Push sends this device’s current library, including deletions.',
+          'Pull merges songs, tags, and listening history and may restore deleted items. Push sends the selected library and listening history, including library deletions.',
         )}
       </p>
       <div className="button-row">
@@ -170,7 +178,14 @@ export function GitHubSharing({ onImported }: { onImported(): void }) {
                 sha: string | null;
               };
               if (remote.data !== null) {
-                await api('/library/import', 'POST', JSON.parse(remote.data));
+                const data = JSON.parse(remote.data);
+                const history =
+                  data.listeningHistory === undefined
+                    ? undefined
+                    : JSON.stringify(data.listeningHistory);
+                if (history !== undefined) new ListeningHistory(history);
+                await api('/library/import', 'POST', data);
+                if (history !== undefined) await mergeListeningHistory(history);
                 onImported();
               }
               setSha(remote.sha);
@@ -207,7 +222,7 @@ export function GitHubSharing({ onImported }: { onImported(): void }) {
         <div className="notice" role="alert">
           <p>
             {t(
-              'Replace the GitHub library with this device’s library? Songs and tags found only on GitHub will be removed from the shared file.',
+              'Replace the GitHub library and listening history with this device’s data? Data found only on GitHub will be removed from the shared file.',
             )}
           </p>
           <div className="button-row">
