@@ -18,6 +18,7 @@ import { Settings } from './Settings';
 import { SongSelection } from './SongSelection';
 import { isPhone } from './host';
 import { sortSongs, type SongSort, type SortDirection } from './song-order';
+import { tagConnections } from './tag-connections';
 
 type Editor = { kind: 'song' | 'tag' | 'manual'; id?: number };
 const emptyLibrary: Library = { songs: [], tags: [], edges: [] };
@@ -127,33 +128,39 @@ export function App() {
     setSongSearch('');
     setSelectedSongs([]);
   };
-  const filteredTags = library.tags.filter(
-    (tag) =>
-      (tag.pinned ||
-        tag.album ||
-        !tag.artist ||
-        tag.songCount >= preferences.minimumArtistSongs) &&
-      tag.name.toLowerCase().includes(tagSearch.toLowerCase()),
+  const filteredTags = useMemo(() => {
+    const query = tagSearch.toLowerCase();
+    return library.tags.filter(
+      (tag) =>
+        (tag.pinned ||
+          tag.album ||
+          !tag.artist ||
+          tag.songCount >= preferences.minimumArtistSongs) &&
+        tag.name.toLowerCase().includes(query),
+    );
+  }, [library.tags, tagSearch, preferences.minimumArtistSongs]);
+  const tagGroups = useMemo(
+    () => [
+      { label: 'PINNED TAGS', tags: filteredTags.filter((tag) => tag.pinned) },
+      {
+        label: 'CREATED TAGS',
+        tags: filteredTags.filter(
+          (tag) => !tag.pinned && !tag.artist && !tag.album,
+        ),
+      },
+      {
+        label: 'ARTISTS',
+        tags: filteredTags.filter(
+          (tag) => !tag.pinned && tag.artist && !tag.album,
+        ),
+      },
+      {
+        label: 'ALBUMS',
+        tags: filteredTags.filter((tag) => !tag.pinned && tag.album),
+      },
+    ],
+    [filteredTags],
   );
-  const tagGroups = [
-    { label: 'PINNED TAGS', tags: filteredTags.filter((tag) => tag.pinned) },
-    {
-      label: 'CREATED TAGS',
-      tags: filteredTags.filter(
-        (tag) => !tag.pinned && !tag.artist && !tag.album,
-      ),
-    },
-    {
-      label: 'ARTISTS',
-      tags: filteredTags.filter(
-        (tag) => !tag.pinned && tag.artist && !tag.album,
-      ),
-    },
-    {
-      label: 'ALBUMS',
-      tags: filteredTags.filter((tag) => !tag.pinned && tag.album),
-    },
-  ];
   const orderedSongs = useMemo(
     () => sortSongs(songs, sortBy, sortDirection, preferences.language),
     [songs, sortBy, sortDirection, preferences.language],
@@ -163,25 +170,20 @@ export function App() {
       new Intl.DateTimeFormat(preferences.language, { dateStyle: 'medium' }),
     [preferences.language],
   );
-  const visibleSongs = orderedSongs.filter((song) =>
-    `${song.title} ${song.artists.join(' ')}`
-      .toLowerCase()
-      .includes(songSearch.toLowerCase()),
-  );
+  const visibleSongs = useMemo(() => {
+    const query = songSearch.toLowerCase();
+    return orderedSongs.filter((song) =>
+      `${song.title} ${song.artists.join(' ')}`.toLowerCase().includes(query),
+    );
+  }, [orderedSongs, songSearch]);
   const selectedSongIds = new Set(selectedSongs);
   const toggleSong = (id: number) =>
     setSelectedSongs((ids) =>
       ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id],
     );
-  const children = library.tags.filter((item) =>
-    library.edges.some(
-      (edge) => edge.parentId === selected && edge.childId === item.id,
-    ),
-  );
-  const parents = library.tags.filter((item) =>
-    library.edges.some(
-      (edge) => edge.childId === selected && edge.parentId === item.id,
-    ),
+  const { parents, children } = useMemo(
+    () => tagConnections(library, selected),
+    [library, selected],
   );
   const pin = async () => {
     if (!tag) return;

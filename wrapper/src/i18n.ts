@@ -5,6 +5,20 @@ const interpolate = (text: string, values: (string | number)[]) =>
     String(values[Number(index)] ?? token),
   );
 
+const templates = Object.entries(french)
+  .filter(
+    ([template]) =>
+      template.includes('{0}') &&
+      /[A-Za-z]/.test(template.replace(/\{\d+\}/g, '')),
+  )
+  .map(([template, translation]) => {
+    const pattern = template
+      .split(/\{\d+\}/)
+      .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      .join('(.+?)');
+    return { pattern: new RegExp(`^${pattern}$`), translation };
+  });
+
 export function translate(
   language: 'en' | 'fr',
   message: string,
@@ -18,17 +32,8 @@ export function translate(
       values,
     );
   if (!values.length) {
-    for (const [template, translation] of Object.entries(french)) {
-      if (
-        !template.includes('{0}') ||
-        !/[A-Za-z]/.test(template.replace(/\{\d+\}/g, ''))
-      )
-        continue;
-      const pattern = template
-        .split(/\{\d+\}/)
-        .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-        .join('(.+?)');
-      const match = new RegExp(`^${pattern}$`).exec(key);
+    for (const { pattern, translation } of templates) {
+      const match = pattern.exec(key);
       if (match) return interpolate(translation, match.slice(1));
     }
   }

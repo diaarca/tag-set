@@ -1,6 +1,7 @@
 import { LibraryApi } from './library-api.js';
 import { MusicCatalog } from './catalog.js';
 import { request } from './host.js';
+import { changeListeningLocation } from './listening.js';
 
 const local = new LibraryApi(
   {
@@ -32,7 +33,10 @@ export async function api<T>(
   method = 'GET',
   body?: unknown,
 ): Promise<T> {
-  return (await local.request(path, method, body)) as T;
+  const perform = () => local.request(path, method, body);
+  return (await (path === '/library/location' && method === 'PUT'
+    ? changeListeningLocation(perform)
+    : perform())) as T;
 }
 
 export async function exportLibrary() {

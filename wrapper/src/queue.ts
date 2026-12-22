@@ -216,10 +216,11 @@ export function queueReducer(
     case 'next':
     case 'ended': {
       if (!current) return state;
+      const failed = new Set(state.failed);
       if (
         action.type === 'ended' &&
         state.repeat === 'one' &&
-        !state.failed.includes(current.id)
+        !failed.has(current.id)
       )
         return { ...state, playing: true, revision: state.revision + 1 };
       const direction = action.type === 'previous' ? -1 : 1;
@@ -231,7 +232,7 @@ export function queueReducer(
             ((index % state.songs.length) + state.songs.length) %
             state.songs.length;
         }
-        if (!state.failed.includes(state.songs[index].id))
+        if (!failed.has(state.songs[index].id))
           return {
             ...state,
             index,
@@ -240,7 +241,7 @@ export function queueReducer(
             revision: state.revision + 1,
           };
       }
-      if (action.type === 'previous' && !state.failed.includes(current.id)) {
+      if (action.type === 'previous' && !failed.has(current.id)) {
         return {
           ...state,
           playing: true,

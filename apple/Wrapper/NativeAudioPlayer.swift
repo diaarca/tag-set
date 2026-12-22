@@ -448,6 +448,14 @@ final class NativeAudioPlayer: NSObject {
     try history.get().read()
   }
 
+  func mergeListeningHistory(_ raw: String) throws {
+    try history.get().merge(raw)
+  }
+
+  func changeListeningFile(_ file: URL) throws {
+    try history.get().changeFile(file)
+  }
+
   private func stopListeningSample() {
     if case .success(let history) = history { history.stop() }
   }
