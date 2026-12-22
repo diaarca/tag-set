@@ -83,7 +83,7 @@ export function LibraryLocation({ onChanged }: { onChanged(): void }) {
       {location && <p className="field-note library-path">{location.path}</p>}
       <p className="field-note">
         {t(
-          'Choose a local or cloud-synced folder. TagSet reads and writes library.json and listening-history.json there; settings and credentials stay on this device. GitHub pull and push include listening history.',
+          'Choose a local or cloud-synced folder. TagSet reads and writes library.json and listening-history.json there; settings and credentials stay on this device. GitHub pull and push use the same two files.',
         )}
       </p>
       <fieldset disabled={busy}>

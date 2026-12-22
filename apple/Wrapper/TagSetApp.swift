@@ -258,7 +258,7 @@ private final class WrapperController: UIViewController, WKNavigationDelegate,
     return data
   }
   private func libraryLocation() throws -> [String: Any] {
-    ["path": try libraryURL().path, "isDefault": activeFolder == nil]
+    ["path": try libraryURL().deletingLastPathComponent().path, "isDefault": activeFolder == nil]
   }
   private func prepareLibraryFolder(_ folder: ScopedLibraryFolder?) async throws -> [String: Any] {
     pendingFolder = nil
@@ -267,7 +267,7 @@ private final class WrapperController: UIViewController, WKNavigationDelegate,
     if let data { _ = try libraryData(data) }
     let token = UUID().uuidString
     pendingFolder = (token, folder, url, data)
-    return ["token": token, "path": url.path, "data": data as Any? ?? NSNull()]
+    return ["token": token, "path": url.deletingLastPathComponent().path, "data": data as Any? ?? NSNull()]
   }
   private func chooseLibraryFolder() async throws -> Any? {
     guard folderContinuation == nil, presentedViewController == nil else {
@@ -506,15 +506,13 @@ private final class WrapperController: UIViewController, WKNavigationDelegate,
     else { return nil }
     return sha
   }
-  private func githubPull(_ value: Any?) async throws -> [String: Any] {
-    let (path, branch) = try githubConfig(value)
-    _ = try await githubCall("\(path)/branches/\(branch)")
+  private func githubFile(_ path: String, filename: String, revision: String) async throws -> String? {
     guard
       let file = try await githubCall(
-        "\(path)/contents/tagset-library.json?ref=\(branch)", allowMissing: true)
-    else { return ["data": NSNull(), "sha": NSNull()] }
+        "\(path)/contents/\(filename)?ref=\(revision)", allowMissing: true)
+    else { return nil }
     guard file["type"] as? String == "file", let size = number(file["size"]),
-      size <= Double(Self.maxLibraryBytes),
+      size >= 0, size <= Double(Self.maxLibraryBytes),
       let sha = validSHA(file["sha"])
     else { throw failure("Invalid shared library file.") }
     let blob: [String: Any]?
@@ -528,23 +526,66 @@ private final class WrapperController: UIViewController, WKNavigationDelegate,
       let text = String(data: bytes, encoding: .utf8)
     else { throw failure("Invalid GitHub library response.") }
     _ = try libraryData(text)
+    return text
+  }
+  private func githubPull(_ value: Any?) async throws -> [String: Any] {
+    let (path, branch) = try githubConfig(value)
+    let head = try await githubCall("\(path)/git/ref/heads/\(branch)")
+    guard let object = head?["object"] as? [String: Any], let sha = validSHA(object["sha"])
+    else { throw failure("Invalid GitHub revision.") }
+    var library = try await githubFile(path, filename: "library.json", revision: sha)
+    let history = try await githubFile(path, filename: "listening-history.json", revision: sha)
+    if library == nil {
+      library = try await githubFile(path, filename: "tagset-library.json", revision: sha)
+    }
+    if library == nil && history == nil { return ["data": NSNull(), "sha": sha] }
+    guard var combined = try JSONSerialization.jsonObject(
+      with: Data((library ?? "{\"version\":1,\"songs\":[],\"tags\":[],\"edges\":[],\"assignments\":[]}").utf8)) as? [String: Any]
+    else { throw failure("Invalid GitHub library response.") }
+    if let history {
+      combined["listeningHistory"] = try JSONSerialization.jsonObject(with: Data(history.utf8))
+    }
+    let bytes = try JSONSerialization.data(withJSONObject: combined)
+    guard let text = String(data: bytes, encoding: .utf8) else {
+      throw failure("Invalid GitHub library response.")
+    }
+    _ = try libraryData(text)
     return ["data": text, "sha": sha]
   }
   private func githubPush(_ value: Any?) async throws -> [String: Any] {
-    let (path, _) = try githubConfig(value)
-    guard let input = value as? [String: Any], let branch = input["branch"] as? String,
-      input["sha"] is NSNull || validSHA(input["sha"]) != nil
+    let (path, branch) = try githubConfig(value)
+    guard let input = value as? [String: Any], let sha = validSHA(input["sha"])
     else { throw failure("Missing or invalid GitHub library version.") }
     let data = try libraryData(input["data"])
-    var body: [String: Any] = [
-      "message": "Update TagSet library", "branch": branch, "content": data.base64EncodedString(),
-    ]
-    if let sha = validSHA(input["sha"]) { body["sha"] = sha }
+    guard var library = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+      let history = library.removeValue(forKey: "listeningHistory") as? [String: Any]
+    else { throw failure("Invalid listening history.") }
+    let libraryBytes = try JSONSerialization.data(withJSONObject: library)
+    let historyBytes = try JSONSerialization.data(withJSONObject: history)
+    guard let libraryText = String(data: libraryBytes, encoding: .utf8),
+      let historyText = String(data: historyBytes, encoding: .utf8)
+    else { throw failure("Invalid library data.") }
+    _ = try libraryData(historyText)
+    let parent = try await githubCall("\(path)/git/commits/\(sha)")
+    guard let parentTree = parent?["tree"] as? [String: Any], let base = validSHA(parentTree["sha"])
+    else { throw failure("Invalid GitHub revision.") }
+    let tree = try await githubCall("\(path)/git/trees", method: "POST", body: [
+      "base_tree": base,
+      "tree": [
+        ["path": "library.json", "mode": "100644", "type": "blob", "content": libraryText],
+        ["path": "listening-history.json", "mode": "100644", "type": "blob", "content": historyText],
+      ],
+    ])
+    guard let treeSHA = validSHA(tree?["sha"]) else { throw failure("Invalid GitHub revision.") }
+    let commit = try await githubCall("\(path)/git/commits", method: "POST", body: [
+      "message": "Update TagSet library and listening history", "tree": treeSHA, "parents": [sha],
+    ])
+    guard let revision = validSHA(commit?["sha"]) else { throw failure("Invalid GitHub revision.") }
     let result = try await githubCall(
-      "\(path)/contents/tagset-library.json", method: "PUT", body: body)
-    guard let content = result?["content"] as? [String: Any], let sha = validSHA(content["sha"])
+      "\(path)/git/refs/heads/\(branch)", method: "PATCH", body: ["sha": revision, "force": false])
+    guard let object = result?["object"] as? [String: Any], object["sha"] as? String == revision
     else { throw failure("GitHub did not confirm the library update. Check the remote library before trying again.") }
-    return ["sha": sha]
+    return ["sha": revision]
   }
   private func catalog(_ value: Any?) async throws -> Any {
     guard let input = value as? [String: Any], let endpoint = input["endpoint"] as? String,

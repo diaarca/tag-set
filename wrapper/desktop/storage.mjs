@@ -123,7 +123,7 @@ export function createLibraryLocationStorage(defaultFilename, configFilename) {
     return data;
   };
   const location = () => ({
-    path: filename,
+    path: dirname(filename),
     isDefault: filename === defaultFilename,
   });
   return {
@@ -155,7 +155,7 @@ export function createLibraryLocationStorage(defaultFilename, configFilename) {
         const data = await createLibraryStorage(target).read();
         if (data !== null) libraryText(data);
         pending = { token: randomUUID(), filename: target, data };
-        return { token: pending.token, path: target, data };
+        return { token: pending.token, path: dirname(target), data };
       }),
     cancel: () =>
       run(() => {

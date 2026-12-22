@@ -120,8 +120,8 @@ export const french: Record<string, string> = {
   'The device returned an invalid library.':
     'L’appareil a renvoyé une bibliothèque invalide.',
   'Library folder': 'Dossier de la bibliothèque',
-  'Choose a local or cloud-synced folder. TagSet reads and writes library.json and listening-history.json there; settings and credentials stay on this device. GitHub pull and push include listening history.':
-    'Choisissez un dossier local ou synchronisé dans le cloud. TagSet y lit et écrit library.json et listening-history.json ; les paramètres et identifiants restent sur cet appareil. Les opérations GitHub incluent l’historique d’écoute.',
+  'Choose a local or cloud-synced folder. TagSet reads and writes library.json and listening-history.json there; settings and credentials stay on this device. GitHub pull and push use the same two files.':
+    'Choisissez un dossier local ou synchronisé dans le cloud. TagSet y lit et écrit library.json et listening-history.json ; les paramètres et identifiants restent sur cet appareil. Les opérations GitHub utilisent ces deux mêmes fichiers.',
   'Choose library folder': 'Choisir le dossier de la bibliothèque',
   'Use default folder': 'Utiliser le dossier par défaut',
   'Reload library': 'Recharger la bibliothèque',
@@ -410,6 +410,7 @@ export const french: Record<string, string> = {
     'Le jeton GitHub n’a pas pu être supprimé.',
   'Invalid GitHub token.': 'Jeton GitHub invalide.',
   'Invalid shared library file.': 'Fichier de bibliothèque partagée invalide.',
+  'Invalid GitHub revision.': 'Révision GitHub invalide.',
   'Invalid GitHub library response.':
     'Réponse de bibliothèque GitHub invalide.',
   'Missing or invalid GitHub library version.':

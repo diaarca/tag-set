@@ -37,7 +37,7 @@ app.whenReady().then(async () => {
     let githubSha = 'a'.repeat(40);
     let pushedLibrary;
     let githubRemoteData;
-    let libraryPath = 'device/library.json';
+    let libraryPath = 'device';
     let folderChoice = null;
     let pendingFolder = null;
     let originalLibrary;
@@ -71,7 +71,7 @@ app.whenReady().then(async () => {
       if (operation === 'libraryLocation')
         return {
           path: libraryPath,
-          isDefault: libraryPath === 'device/library.json',
+          isDefault: libraryPath === 'device',
         };
       if (operation === 'chooseLibraryFolder') {
         pendingFolder = folderChoice;
@@ -80,7 +80,7 @@ app.whenReady().then(async () => {
       if (operation === 'defaultLibraryFolder') {
         pendingFolder = {
           token: 'default',
-          path: 'device/library.json',
+          path: 'device',
           data: originalLibrary,
         };
         return pendingFolder;
@@ -107,7 +107,10 @@ app.whenReady().then(async () => {
         return null;
       }
       if (operation === 'githubPull')
-        return { data: githubRemoteData ?? saved, sha: githubSha };
+        return {
+          data: githubRemoteData === undefined ? saved : githubRemoteData,
+          sha: githubSha,
+        };
       if (operation === 'githubPush') {
         if (payload.sha !== githubSha)
           throw new Error('GitHub rejected the update.');
@@ -965,7 +968,7 @@ app.whenReady().then(async () => {
     });
     folderChoice = {
       token: 'existing',
-      path: 'cloud/existing/library.json',
+      path: 'cloud/existing',
       data: otherLibrary,
     };
     await evaluate("document.querySelector('.settings-button').click()");
@@ -994,7 +997,13 @@ app.whenReady().then(async () => {
       "document.querySelectorAll('.song-row').length === 1 && document.querySelector('.song-name')?.textContent === 'Other song'",
     );
     assert.equal(locationChanges, 1);
-    assert.equal(libraryPath, 'cloud/existing/library.json');
+    assert.equal(libraryPath, 'cloud/existing');
+    assert.equal(
+      await evaluate(
+        "document.querySelector('.library-location .library-path').textContent",
+      ),
+      'cloud/existing',
+    );
     await waitFor(
       "document.querySelector('.now-playing h2')?.textContent === 'Choose a song or tag.'",
     );
@@ -1007,9 +1016,18 @@ app.whenReady().then(async () => {
     await clickGitHub('Push to GitHub');
     await waitFor(`!!${githubButton('Replace GitHub library')}`);
     await clickGitHub('Cancel');
+    const previousRemoteData = githubRemoteData;
+    githubRemoteData = null;
+    await clickGitHub('Push to GitHub');
+    await waitFor(
+      "Array.from(document.querySelectorAll('.notice[role=status]')).some(notice => notice.textContent.includes('pushed'))",
+    );
+    assert.equal(pushedLibrary.songs[0].title, 'Other song');
+    assert.equal(pushedLibrary.listeningHistory.version, 1);
+    githubRemoteData = previousRemoteData;
     folderChoice = {
       token: 'invalid',
-      path: 'cloud/invalid/library.json',
+      path: 'cloud/invalid',
       data: '{"version":1}',
     };
     await waitFor(
@@ -1022,7 +1040,7 @@ app.whenReady().then(async () => {
     assert.equal(locationChanges, 1);
     folderChoice = {
       token: 'empty',
-      path: 'cloud/empty/library.json',
+      path: 'cloud/empty',
       data: null,
     };
     await clickLocation('Choose library folder');
@@ -1044,7 +1062,7 @@ app.whenReady().then(async () => {
     );
     await clickLocation('Replace current library');
     await waitFor("document.querySelectorAll('.song-row').length === 3");
-    assert.equal(libraryPath, 'device/library.json');
+    assert.equal(libraryPath, 'device');
     assert.equal(saved, originalLibrary);
     await evaluate(
       'document.querySelector(\'[aria-label="Close dialog"]\').click()',
