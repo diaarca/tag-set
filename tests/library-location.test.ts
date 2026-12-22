@@ -8,7 +8,7 @@ import {
   rm,
   writeFile,
 } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import {
   createLibraryLocationStorage,
   createLibraryStorage,
@@ -93,7 +93,7 @@ test('existing libraries require a live selection, are validated before switchin
       }),
       /Choose/,
     );
-    assert.equal((await f.storage.location()).path, f.original);
+    assert.equal((await f.storage.location()).path, dirname(f.original));
     await writeFile(target, '{"version":1}');
     const invalid = await f.storage.prepare(folder);
     await assert.rejects(
@@ -103,7 +103,7 @@ test('existing libraries require a live selection, are validated before switchin
       }),
       /Invalid library/,
     );
-    assert.equal((await f.storage.location()).path, f.original);
+    assert.equal((await f.storage.location()).path, dirname(f.original));
     await writeFile(target, remote);
     const raced = await f.storage.prepare(folder);
     await writeFile(target, library('Changed remotely'));
@@ -114,7 +114,7 @@ test('existing libraries require a live selection, are validated before switchin
       }),
       /changed/,
     );
-    assert.equal((await f.storage.location()).path, f.original);
+    assert.equal((await f.storage.location()).path, dirname(f.original));
     const selected = await f.storage.prepare(folder);
     await f.api.request('/library/location', 'PUT', {
       token: selected.token,
@@ -170,7 +170,7 @@ test('source changes and location-setting failures leave the original library se
         library: null,
       }),
     );
-    assert.equal((await f.storage.location()).path, f.original);
+    assert.equal((await f.storage.location()).path, dirname(f.original));
     assert.equal(await f.storage.read(), library('External change'));
   } finally {
     await rm(f.root, { recursive: true, force: true });

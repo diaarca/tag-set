@@ -15,7 +15,7 @@ export function GitHubSharing({ onImported }: { onImported(): void }) {
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [sha, setSha] = useState<string | null>();
+  const [sha, setSha] = useState<string>();
   const [replacementSha, setReplacementSha] = useState<string>();
   useEffect(() => {
     let cancelled = false;
@@ -56,7 +56,7 @@ export function GitHubSharing({ onImported }: { onImported(): void }) {
     branch.trim() !== config.branch ||
     !!token;
   const disabled = busy || saving || changed || !hasToken || !config.repository;
-  const push = async (previous: string | null) => {
+  const push = async (previous: string) => {
     setReplacementSha(undefined);
     setSha(undefined);
     const result = (await request('githubPush', {
@@ -175,7 +175,7 @@ export function GitHubSharing({ onImported }: { onImported(): void }) {
               setSha(undefined);
               const remote = (await request('githubPull', config)) as {
                 data: string | null;
-                sha: string | null;
+                sha: string;
               };
               if (remote.data !== null) {
                 const data = JSON.parse(remote.data);
@@ -208,9 +208,10 @@ export function GitHubSharing({ onImported }: { onImported(): void }) {
                 return;
               }
               const remote = (await request('githubPull', config)) as {
-                sha: string | null;
+                sha: string;
+                data: string | null;
               };
-              if (remote.sha === null) await push(null);
+              if (remote.data === null) await push(remote.sha);
               else setReplacementSha(remote.sha);
             })
           }
