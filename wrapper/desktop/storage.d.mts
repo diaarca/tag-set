@@ -15,6 +15,8 @@ export function createLibraryLocationStorage(
 ): {
   read(): Promise<string | null>;
   write(data: string, previous: string | null): Promise<void>;
+  readHistory(): Promise<string | null>;
+  writeHistory(data: string, previous: string | null): Promise<void>;
   location(): Promise<{ path: string; isDefault: boolean }>;
   prepare(
     folder: string | null,

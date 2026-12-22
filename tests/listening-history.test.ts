@@ -73,3 +73,51 @@ test('recap excludes stalled positions, seeks, pauses, and gaps between loads', 
     /could not be read/,
   );
 });
+
+test('sharing merges independent playback and repeated snapshots without double counting', () => {
+  const start = new Date(2026, 11, 19, 12).getTime();
+  const a = new ListeningHistory(null, 'device-a');
+  a.observe(first, 'a', 0, start);
+  a.observe(first, 'a', 1, start + 1000);
+  const shared = a.serialize();
+  const b = new ListeningHistory(shared, 'device-b');
+  b.observe(first, 'b', 0, start);
+  b.observe(first, 'b', 2, start + 2000);
+  a.observe(first, 'a', 3, start + 3000);
+  a.merge(b.serialize());
+  a.merge(shared);
+  a.merge(b.serialize());
+  b.merge(a.serialize());
+  for (const raw of [a.serialize(), b.serialize()]) {
+    assert.equal(listeningRecap(raw, '2026-12-19', '2026-12-19').time, 5000);
+    assert.equal(new ListeningHistory(raw).serialize(), raw);
+  }
+});
+
+test('legacy history survives migration and overlapping old snapshots are not counted twice', () => {
+  const raw = JSON.stringify({
+    version: 1,
+    tracks: { [first.videoId]: first },
+    days: { '2026-12-19': { [first.videoId]: 1000 } },
+  });
+  const history = new ListeningHistory(raw, 'new-playback');
+  const start = new Date(2026, 11, 19, 12).getTime();
+  history.observe(second, 'a', 0, start);
+  history.observe(second, 'a', 2, start + 2000);
+  history.merge(raw);
+  history.merge(history.serialize());
+  assert.equal(
+    listeningRecap(history.serialize(), '2026-12-19', '2026-12-19').time,
+    3000,
+  );
+  const invalid = JSON.parse(history.serialize());
+  invalid.sources['new-playback']['2026-12-19'][second.videoId] = 9000;
+  assert.throws(
+    () => history.merge(JSON.stringify(invalid)),
+    /could not be read/,
+  );
+  assert.equal(
+    listeningRecap(history.serialize(), '2026-12-19', '2026-12-19').time,
+    3000,
+  );
+});

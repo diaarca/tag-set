@@ -16,7 +16,6 @@ import '../protocol.js';
 import {
   atomicWrite,
   createLibraryLocationStorage,
-  createLibraryStorage,
   createPreferencesStorage,
   libraryText,
 } from './storage.mjs';
@@ -48,9 +47,6 @@ let volume = 70;
 let normalizeVolume = false;
 const preferencesStorage = createPreferencesStorage(
   join(userData, 'preferences.json'),
-);
-const listeningHistory = createLibraryStorage(
-  join(userData, 'listening-history.json'),
 );
 const githubTokenFile = join(userData, 'github-token.bin');
 const secureStorage = () => {
@@ -340,9 +336,9 @@ ipcMain.handle('wrapper-request', async (event, operation, payload) => {
       await preferencesStorage.write(payload);
       return null;
     case 'readListeningHistory':
-      return listeningHistory.read();
+      return storage.readHistory();
     case 'writeListeningHistory':
-      await listeningHistory.write(payload?.data, payload?.previous);
+      await storage.writeHistory(payload?.data, payload?.previous);
       return null;
     case 'readLibrary':
       return storage.read();

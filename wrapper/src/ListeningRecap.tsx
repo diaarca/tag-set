@@ -75,7 +75,7 @@ export function ListeningRecap() {
     <details className="editor-section listening-recap">
       <summary>{t('Listening recap')}</summary>
       <p className="field-note">
-        {t('Based on listening history recorded on this device.')}
+        {t('Based on listening history in the selected library folder.')}
       </p>
       <form
         onSubmit={(event) => {
